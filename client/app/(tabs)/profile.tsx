@@ -2,26 +2,42 @@ import React, { Component } from 'react';
 import { View, ScrollView, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import UserProfile from '../../types/UserProfile';
+import PersonalDetails from '../../models/PersonalDetails';                    // BARU
+import PersonalDetailsSheet from '../../components/PersonalDetailsSheet';      // BARU
 import ProfileHeader from '../../components/profile/ProfileHeader';
 import ProfileAvatar from '../../components/profile/ProfileAvatar';
 import ProfileMenuItem from '../../components/profile/ProfileMenuItem';
 
 interface ProfileScreenState {
   user: UserProfile;
+  personalDetails: PersonalDetails;     // BARU
+  showPersonalDetails: boolean;         // BARU
 }
 
 export default class ProfileScreen extends Component<{}, ProfileScreenState> {
   constructor(props: {}) {
     super(props);
 
+    const user = new UserProfile({
+      id: '1',
+      name: 'Jane Doe',
+      email: 'janedoe123@sample.com',
+      avatarUri: null,
+      notificationsEnabled: true,
+    });
+
     this.state = {
-      user: new UserProfile({
-        id: '1',
-        name: 'Jane Doe',
-        email: 'janedoe123@sample.com',
-        avatarUri: null,
-        notificationsEnabled: true,
+      user,
+      // BARU: data awal Personal Details (nanti diganti dari API)
+      personalDetails: new PersonalDetails({
+        fullName: user.name,
+        email: user.email,
+        phoneNumber: '+62 8899 0099 1234',
+        caloriesGoal: 1500,
+        weightKg: 60,
+        heightCm: 170,
       }),
+      showPersonalDetails: false,       // BARU
     };
   }
 
@@ -37,8 +53,20 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
     Alert.alert('Edit Foto', 'Hubungkan dengan expo-image-picker di sini.');
   };
 
+  // BARU: buka pop up, bukan navigasi
   handlePersonalDetails = () => {
-    Alert.alert('Personal Details', 'Navigasi ke halaman Personal Details');
+    this.setState({ showPersonalDetails: true });
+  };
+
+  // BARU
+  handleClosePersonalDetails = () => {
+    this.setState({ showPersonalDetails: false });
+  };
+
+  // BARU: dipanggil setelah validasi di sheet lolos
+  handleSavePersonalDetails = async (updated: PersonalDetails) => {
+    // TODO: panggil API di sini (kalau gagal, throw error agar sheet tetap mode edit)
+    this.setState({ personalDetails: updated });
   };
 
   handleFoodPreferences = () => {
@@ -52,7 +80,7 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
   };
 
   render() {
-    const { user } = this.state;
+    const { user, personalDetails, showPersonalDetails } = this.state;
 
     return (
       <View style={styles.screen}>
@@ -63,8 +91,8 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
           showsVerticalScrollIndicator={false}
         >
           <ProfileAvatar
-            name={user.name}
-            email={user.email}
+            name={personalDetails.fullName}      // BARU: ikut berubah setelah Save
+            email={personalDetails.email}        // BARU
             avatarUri={user.avatarUri}
             onEditAvatar={this.handleEditAvatar}
           />
@@ -96,6 +124,14 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
             />
           </View>
         </ScrollView>
+
+        {/* BARU: pop up Personal Details (Modal, jadi posisinya bebas) */}
+        <PersonalDetailsSheet
+          visible={showPersonalDetails}
+          details={personalDetails}
+          onClose={this.handleClosePersonalDetails}
+          onSave={this.handleSavePersonalDetails}
+        />
       </View>
     );
   }
