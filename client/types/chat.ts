@@ -16,3 +16,4 @@ export interface ChatMessage {
   createdAt: Date;
   recipe?: RecipeRecommendation; // Hanya untuk pesan assistant
 }
+

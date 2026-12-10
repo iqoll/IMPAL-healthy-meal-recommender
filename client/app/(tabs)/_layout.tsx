@@ -18,7 +18,7 @@ export default function TabLayout() {
         headerShown: true,
         header: () => (
           <MainHeader
-            onProfilePress={() => router.push('/login')}
+            onProfilePress={() => router.push('/profile')}
             onNotificationPress={() => router.push('/login')}
           />
         ),
@@ -103,6 +103,16 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+  name="profile"
+  options={{
+    title: 'Profile',
+    headerShown: false,
+    tabBarIcon: ({ color, size }) => (
+      <Ionicons name="person-outline" size={size} color={color} />
+    ),
+  }}
+/>
     </Tabs>
   );
 }
