@@ -10,6 +10,7 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Keyboard,
+  KeyboardAvoidingView,
   Modal,
   PanResponder,
   Pressable,
@@ -25,6 +26,8 @@ interface BottomSheetProps {
   children: ReactNode;
   heightRatio?: number;      // Tinggi sheet relatif terhadap layar (default 95%)
   closeThreshold?: number;   // Jarak swipe (rasio tinggi sheet) agar sheet tertutup
+  onBackPress?: () => void;  // Tombol back Android (default: sama dengan onClose)
+  swipeArea?: 'sheet' | 'handle'; // 'handle' jika isi sheet bisa di-scroll, agar gesture tidak berebut
 }
 
 const BACKDROP_COLOR = 'rgba(0, 0, 0, 0.25)';
@@ -36,6 +39,8 @@ export default function BottomSheet({
   children,
   heightRatio = 0.95,
   closeThreshold = 0.25,
+  onBackPress = onClose,
+  swipeArea = 'sheet',
 }: BottomSheetProps) {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -111,9 +116,10 @@ export default function BottomSheet({
       transparent
       animationType="none"
       statusBarTranslucent
-      onRequestClose={onClose} // tombol back Android
+      onRequestClose={onBackPress} // tombol back Android
     >
-      <View style={styles.root}>
+      {/* Saat keyboard muncul, sheet memendek dari bawah dan tepi atasnya tetap di tempat */}
+      <KeyboardAvoidingView style={styles.root} behavior="padding">
         {/* Area gelap di belakang, tap untuk menutup */}
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]}>
           <Pressable style={styles.backdrop} onPress={onClose} />
@@ -124,16 +130,22 @@ export default function BottomSheet({
             styles.sheet,
             {
               height: sheetHeight,
+              marginTop: windowHeight - sheetHeight,
               paddingBottom: Math.max(insets.bottom, 16),
               transform: [{ translateY }],
             },
           ]}
-          {...panResponder.panHandlers}
+          {...(swipeArea === 'sheet' ? panResponder.panHandlers : null)}
         >
-          <View style={styles.handle} />
+          <View
+            style={styles.handleArea}
+            {...(swipeArea === 'handle' ? panResponder.panHandlers : null)}
+          >
+            <View style={styles.handle} />
+          </View>
           {children}
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -148,19 +160,22 @@ const styles = StyleSheet.create({
     backgroundColor: BACKDROP_COLOR,
   },
   sheet: {
+    flexShrink: 1,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 32,
-    paddingTop: 12,
     overflow: 'hidden',
   },
+  handleArea: {
+    alignItems: 'center',
+    paddingTop: 12,
+    paddingBottom: 32,
+  },
   handle: {
-    alignSelf: 'center',
     width: 80,
     height: 8,
     borderRadius: 4,
     backgroundColor: HANDLE_COLOR,
-    marginBottom: 32,
   },
 });
