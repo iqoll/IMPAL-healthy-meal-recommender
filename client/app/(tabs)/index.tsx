@@ -18,6 +18,7 @@ export default function HomeScreen() {
       showsVerticalScrollIndicator={false}
     >
       <GreetingSection userName='Jane Doe'/>
+      <MyTargetCard />
       
       <View style={styles.quickActionContainer}>
         <IngredientsCard 
@@ -28,7 +29,6 @@ export default function HomeScreen() {
           onPress={() => router.push('/login')} // nanti diganti ke 
         />
       </View>
-      <MyTargetCard />
     </ScrollView>
   );
 }

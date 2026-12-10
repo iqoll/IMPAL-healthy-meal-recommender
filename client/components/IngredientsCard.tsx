@@ -9,25 +9,39 @@ interface IngredientsCardProps {
   onQuickLogPress?: () => void;
 }
 
-export default function IngredientsCard({ onPress, onQuickLogPress }: IngredientsCardProps) {
+export default function IngredientsCard({
+  onPress,
+  onQuickLogPress,
+}: IngredientsCardProps) {
   return (
-    <TouchableOpacity 
-      style={styles.card} 
+    <TouchableOpacity
+      style={styles.card}
       onPress={onPress}
-      activeOpacity={0.8}
+      activeOpacity={0.85}
     >
-      {/* Kotak Lingkaran Ikon Plus */}
-      <View style={styles.iconBox}>
-        <Ionicons name="add" size={26} color="#F65E01" />
+      {/* Lingkaran Hitam dengan Ikon Plus di Dalam Lingkaran Putih */}
+      <View style={styles.iconCircle}>
+        <View style={styles.innerPlusCircle}>
+          <Ionicons name="add" size={16} color="#FFFFFF" />
+        </View>
       </View>
 
-      {/* Judul Kartu */}
-      <Text style={styles.cardTitle}>Food ingredients</Text>
+      {/* Teks Judul & Quick Log di Sebelah Kanan */}
+      <View style={styles.textColumn}>
+        <Text numberOfLines={1} style={styles.cardTitle}>
+          Log Food
+        </Text>
 
-      {/* Tautan Quick Log */}
-      <TouchableOpacity onPress={onQuickLogPress} activeOpacity={0.7} style={styles.quickLogButton}>
-        <Text style={styles.quickLogText}>Quick Log</Text>
-      </TouchableOpacity>
+        <TouchableOpacity
+          onPress={onQuickLogPress ?? onPress}
+          activeOpacity={0.7}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+        >
+          <Text numberOfLines={1} style={styles.quickLogText}>
+            Quick log
+          </Text>
+        </TouchableOpacity>
+      </View>
     </TouchableOpacity>
   );
 }
@@ -35,36 +49,46 @@ export default function IngredientsCard({ onPress, onQuickLogPress }: Ingredient
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    backgroundColor: '#FEFEDF', // Background warna kuning lembut sesuai referensi
-    borderRadius: 28,          // Sudut melengkung halus khas Warm Kinetic Health
-    padding: 24,
+    minWidth: 0,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.card,
+    backgroundColor: '#FBFBFB',
+    borderRadius: 24,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    gap: 12,
   },
-  iconBox: {
+  iconCircle: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    borderWidth: 2,
-    borderColor: '#F65E01',
+    backgroundColor: '#0A0D0C',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+  },
+  innerPlusCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.8,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textColumn: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
   },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: fonts.bold,
-    color: '#F65E01',          // Warna teks oranye utama
-    marginBottom: 6,
-    textAlign: 'center',
-  },
-  quickLogButton: {
-    marginTop: 2,
+    color: '#1b1c18',
+    marginBottom: 2,
   },
   quickLogText: {
     fontSize: 13,
-    fontFamily: fonts.semiBold,
-    color: '#F65E01',          // Warna teks oranye
+    fontFamily: fonts.regular,
+    color: '#78716c',
   },
 });
