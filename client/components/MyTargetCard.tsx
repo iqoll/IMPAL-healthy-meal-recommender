@@ -1,192 +1,201 @@
+// components/MyTargetCard.tsx
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Text } from '@/shared/AppText';
 import { fonts, shadows } from '@/styles/global';
 
-export default function MyTargetCard() {
-  return (
-    <View style={styles.container}>
-      {/* Header Bagian Atas */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>MY TARGET</Text>
-        <Text style={styles.headerDate}>11 Oct 2026</Text>
-      </View>
+interface MacroItem {
+  label: string;
+  current: number;
+  target: number;
+  progress?: number;
+}
 
-      {/* Kartu Oranye Utama */}
-      <View style={styles.card}>
-        {/* Bagian Calories */}
-        <View style={styles.calorieSection}>
-          <Text style={styles.calorieLabel}>Calories</Text>
-          <Text style={styles.calorieValue}>
-            180<Text style={styles.calorieTotal}>/2400 kcal</Text>
+interface MyTargetCardProps {
+  calories?: number;
+  calorieGoal?: number;
+  calorieProgress?: number; // 0 - 1
+  protein?: MacroItem;
+  carbs?: MacroItem;
+  fats?: MacroItem;
+}
+
+const RING_SIZE = 136;
+const STROKE_WIDTH = 13;
+const RADIUS = (RING_SIZE - STROKE_WIDTH) / 2;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+export default function MyTargetCard({
+  calories = 550,
+  calorieGoal = 2400,
+  calorieProgress = 0.54,
+  protein = { label: 'Protein', current: 10, target: 30, progress: 0.46 },
+  carbs = { label: 'Carbs', current: 12, target: 250, progress: 0.46 },
+  fats = { label: 'Fats', current: 14, target: 16, progress: 0.46 },
+}: MyTargetCardProps) {
+  const clampedCalorieProgress = Math.max(0, Math.min(1, calorieProgress));
+  const strokeDashoffset = CIRCUMFERENCE * (1 - clampedCalorieProgress);
+
+  const macros = [protein, carbs, fats];
+
+  return (
+    <View style={styles.card}>
+      {/* Sisi Kiri: Lingkaran Kalori dengan Gradasi 4 Stops */}
+      <View style={styles.ringWrapper}>
+        <Svg width={RING_SIZE} height={RING_SIZE} style={styles.svg}>
+          <Defs>
+            <LinearGradient
+              id="calorieArcGradient"
+              x1="15%"
+              y1="5%"
+              x2="95%"
+              y2="85%"
+            >
+              <Stop offset="0%" stopColor="#E45700" />
+              <Stop offset="35%" stopColor="#F98E4D" />
+              <Stop offset="71%" stopColor="#FCBF9A" />
+              <Stop offset="100%" stopColor="#FFFFC0" />
+            </LinearGradient>
+          </Defs>
+
+          <Circle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={RADIUS}
+            stroke="#F9E8DA"
+            strokeWidth={STROKE_WIDTH}
+            fill="none"
+          />
+
+          {clampedCalorieProgress > 0 && (
+            <Circle
+              cx={RING_SIZE / 2}
+              cy={RING_SIZE / 2}
+              r={RADIUS}
+              stroke="url(#calorieArcGradient)"
+              strokeWidth={STROKE_WIDTH}
+              strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
+              strokeDashoffset={strokeDashoffset}
+              strokeLinecap="round"
+              fill="none"
+              transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
+            />
+          )}
+        </Svg>
+
+        <View style={styles.ringCenterContent} pointerEvents="none">
+          <Text numberOfLines={1} style={styles.calorieValue}>
+            {calories}
+          </Text>
+          <Text numberOfLines={1} style={styles.calorieGoal}>
+            /{calorieGoal} Kcal
           </Text>
         </View>
+      </View>
 
-        {/* Bar Progress Calories */}
-        <View style={styles.progressBarContainer}>
-          <View style={[styles.progressFill, { width: '15%' }]} />
-        </View>
+      {/* Sisi Kanan: Daftar Nutrisi */}
+      <View style={styles.macrosColumn}>
+        {macros.map((item) => {
+          const computedRatio = item.target > 0 ? item.current / item.target : 0;
+          const rawRatio = item.progress ?? computedRatio;
+          const fillPercent = `${Math.max(0, Math.min(1, rawRatio)) * 100}%` as const;
 
-        {/* Garis Pembatas */}
-        <View style={styles.divider} />
+          return (
+            <View key={item.label} style={styles.macroRow}>
+              <View style={styles.macroHeader}>
+                <Text numberOfLines={1} style={styles.macroLabel}>
+                  {item.label}
+                </Text>
+                <Text numberOfLines={1} style={styles.macroValue}>
+                  {item.current}/{item.target} g
+                </Text>
+              </View>
 
-        {/* Bagian Nutrisi (Protein, Carbs, Fats) */}
-        <View style={styles.nutritionRow}>
-          {/* Protein */}
-          <View style={styles.nutritionItem}>
-            <View style={styles.labelContainer}>
-              <View style={[styles.dot, { backgroundColor: '#7ED321' }]} />
-              <Text style={styles.nutritionLabel}>Protein</Text>
+              <View style={styles.barTrack}>
+                <View style={[styles.barFill, { width: fillPercent }]} />
+              </View>
             </View>
-            <Text style={styles.nutritionValue}>
-              10<Text style={styles.nutritionTotal}>/30g</Text>
-            </Text>
-            <View style={styles.miniBarContainer}>
-              <View style={[styles.miniBarFill, { width: '33%', backgroundColor: '#7ED321' }]} />
-            </View>
-          </View>
-
-          {/* Carbs */}
-          <View style={styles.nutritionItem}>
-            <View style={styles.labelContainer}>
-              <View style={[styles.dot, { backgroundColor: '#F8E71C' }]} />
-              <Text style={styles.nutritionLabel}>Carbs</Text>
-            </View>
-            <Text style={styles.nutritionValue}>
-              12<Text style={styles.nutritionTotal}>/250g</Text>
-            </Text>
-            <View style={styles.miniBarContainer}>
-              <View style={[styles.miniBarFill, { width: '20%', backgroundColor: '#F8E71C' }]} />
-            </View>
-          </View>
-
-          {/* Fats */}
-          <View style={styles.nutritionItem}>
-            <View style={styles.labelContainer}>
-              <View style={[styles.dot, { backgroundColor: '#D0021B' }]} />
-              <Text style={styles.nutritionLabel}>Fats</Text>
-            </View>
-            <Text style={styles.nutritionValue}>
-              14<Text style={styles.nutritionTotal}>/65g</Text>
-            </Text>
-            <View style={styles.miniBarContainer}>
-              <View style={[styles.miniBarFill, { width: '25%', backgroundColor: '#D0021B' }]} />
-            </View>
-          </View>
-        </View>
+          );
+        })}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: fonts.bold,
-    color: '#111111',
-    letterSpacing: 0.5,
-  },
-  headerDate: {
-    fontSize: 16,
-    fontFamily: fonts.semiBold,
-    color: '#FF7A00',
-  },
   card: {
-    backgroundColor: '#FF7A00', // Warna latar belakang oranye sesuai gambar
-    borderRadius: 24,
-    padding: 20,
-    ...shadows.md,
-  },
-  calorieSection: {
+    width: '100%',
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 12,
+    alignItems: 'center',
+    backgroundColor: '#FBFBFB',
+    borderRadius: 24,
+    paddingVertical: 18,
+    paddingHorizontal: 18,
+    gap: 18,
+    ...shadows.card,
   },
-  calorieLabel: {
-    fontSize: 20,
-    fontFamily: fonts.semiBold,
-    color: '#FFFFFF',
+  ringWrapper: {
+    width: RING_SIZE,
+    height: RING_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  svg: {
+    position: 'absolute',
+  },
+  ringCenterContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
   },
   calorieValue: {
-    fontSize: 22,
+    fontSize: 32,
+    lineHeight: 36,
     fontFamily: fonts.bold,
-    color: '#FFFFFF',
+    color: '#111111',
   },
-  calorieTotal: {
-    fontSize: 14,
+  calorieGoal: {
+    fontSize: 13,
+    lineHeight: 16,
     fontFamily: fonts.regular,
-    color: '#FFD1A9',
+    color: '#8E8E93',
+    marginTop: 2,
   },
-  progressBarContainer: {
-    height: 10,
-    backgroundColor: '#FFD1A9',
-    borderRadius: 5,
-    overflow: 'hidden',
-    marginBottom: 16,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#FFEE32', // Warna kuning indikator kalori
-    borderRadius: 5,
-  },
-  divider: {
-    height: 1.5,
-    backgroundColor: '#FF9E4A',
-    marginBottom: 20,
-  },
-  nutritionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  nutritionItem: {
+  macrosColumn: {
     flex: 1,
-    marginHorizontal: 4,
+    justifyContent: 'center',
+    gap: 14,
   },
-  labelContainer: {
+  macroRow: {
+    gap: 6,
+  },
+  macroHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 6,
   },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 6,
-  },
-  nutritionLabel: {
-    fontSize: 14,
-    color: '#FFFFFF',
+  macroLabel: {
+    fontSize: 15,
     fontFamily: fonts.medium,
+    color: '#111111',
   },
-  nutritionValue: {
-    fontSize: 16,
-    fontFamily: fonts.bold,
-    color: '#FFFFFF',
-    marginBottom: 8,
-  },
-  nutritionTotal: {
-    fontSize: 11,
+  macroValue: {
+    fontSize: 13,
     fontFamily: fonts.regular,
-    color: '#FFD1A9',
+    color: '#8E8E93',
   },
-  miniBarContainer: {
-    height: 6,
-    backgroundColor: '#FFD1A9',
-    borderRadius: 3,
+  barTrack: {
+    height: 7,
+    width: '100%',
+    backgroundColor: '#F9E8DA',
+    borderRadius: 999,
     overflow: 'hidden',
   },
-  miniBarFill: {
+  barFill: {
     height: '100%',
-    borderRadius: 3,
+    backgroundColor: '#E45700',
+    borderRadius: 999,
   },
 });

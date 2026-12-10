@@ -40,7 +40,7 @@ export const shadows = {
   card: { boxShadow: '0px 4px 12px rgba(15, 23, 42, 0.04)' },
   md: { boxShadow: '0px 4px 8px rgba(0, 0, 0, 0.15)' },
   lg: { boxShadow: '0px 6px 12px rgba(0, 0, 0, 0.12)' },
-  tabBar: { boxShadow: '0px 10px 15px rgba(8, 99, 23, 0.2)' },
+  // tabBar: { boxShadow: '0px 10px 15px rgba(8, 99, 23, 0.2)' },
 };
 
 export const globalStyles = StyleSheet.create({

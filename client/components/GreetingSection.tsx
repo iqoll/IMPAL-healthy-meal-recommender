@@ -1,52 +1,80 @@
-
+// components/GreetingSection.tsx
 import { View, StyleSheet } from 'react-native';
 import { Text } from '@/shared/AppText';
-import { colors, fonts } from '@/styles/global';
+import { fonts } from '@/styles/global';
 
 interface GreetingSectionProps {
   dateText?: string;
   userName?: string;
+  subtitleLine1?: string;
+  subtitleLine2?: string;
 }
 
-const currentDate = new Date().toLocaleDateString('en-US', {
+const currentDate = new Date()
+  .toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'short',
     day: 'numeric',
-  }).toUpperCase();
+  })
+  .toUpperCase();
 
 export default function GreetingSection({
   dateText = currentDate,
-  userName = 'Nama Panjang',
+  userName = 'Jane Doe',
+  subtitleLine1 = 'Ready to make healthier choices today?',
+  subtitleLine2 = "Let's make today a healthier day!",
 }: GreetingSectionProps) {
   return (
     <View style={styles.container}>
-      {/* Teks Sapaan */}
-      <Text style={styles.greetingTitle}>
-        Hello, <Text style={styles.nameText}>{userName}!</Text> {'\n'}
-        <Text style={styles.quotes}>Let's make your diet count</Text>
-      </Text>
+      <Text style={styles.helloText}>Hello,</Text>
+
+      <View style={styles.nameRow}>
+        <Text style={styles.nameText}>{userName}!</Text>
+        <Text style={styles.waveEmoji}>👋</Text>
+      </View>
+
+      <View style={styles.subtitleContainer}>
+        <Text style={styles.subtitleText}>{subtitleLine1}</Text>
+        <Text style={styles.subtitleText}>{subtitleLine2}</Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 16,
+    marginVertical: 12,
   },
-  greetingTitle: {
-    fontFamily: fonts.semiBold,
+  helloText: {
+    fontFamily: fonts.regular,
     fontSize: 28,
-    color: colors.text,
-    lineHeight: 36,
-    marginTop: 12,
+    lineHeight: 34,
+    color: '#8E8E93',
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
+    marginBottom: 10,
   },
   nameText: {
-    color: colors.text,
-    fontFamily: fonts.semiBold,
+    fontFamily: fonts.bold,
+    fontSize: 30,
+    lineHeight: 36,
+    color: '#111111',
   },
-  quotes: {
-    fontSize: 16,
+  waveEmoji: {
+    fontSize: 26,
+    lineHeight: 32,
+  },
+  subtitleContainer: {
+    gap: 2,
+  },
+  subtitleText: {
     fontFamily: fonts.regular,
-    color: colors.text,
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#6E6E73',
   },
 });

@@ -1,6 +1,6 @@
 // components/WeightTrackerCard.tsx
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text } from '@/shared/AppText';
 import { fonts, shadows } from '@/styles/global';
 
@@ -9,26 +9,35 @@ interface WeightTrackerCardProps {
   onPress?: () => void;
 }
 
-export default function WeightTrackerCard({ weight = '0.0', onPress }: WeightTrackerCardProps) {
+export default function WeightTrackerCard({
+  weight = '0.0',
+  onPress,
+}: WeightTrackerCardProps) {
   return (
-    <TouchableOpacity 
-      style={styles.card} 
+    <TouchableOpacity
+      style={styles.card}
       onPress={onPress}
-      activeOpacity={0.8}
+      activeOpacity={0.85}
     >
-      {/* Nilai Berat Badan & Satuan */}
-      <View style={styles.weightRow}>
-        <Text style={styles.weightValue}>{weight}</Text>
-        <Text style={styles.unitText}>kg</Text>
+      {/* Lingkaran Hitam dengan Ikon Barbel */}
+      <View style={styles.iconCircle}>
+        <MaterialCommunityIcons name="dumbbell" size={22} color="#FFFFFF" />
       </View>
 
-      {/* Judul Kartu */}
-      <Text style={styles.cardTitle}>weight</Text>
-      
-      {/* Indikator Tap to Update dengan Ikon Pensil */}
-      <View style={styles.updateContainer}>
-        <Ionicons name="create-outline" size={14} color="#F65E01" style={styles.updateIcon} />
-        <Text style={styles.updateText}>tap to update</Text>
+      {/* Nilai Berat Badan & Tap to Update di Sebelah Kanan */}
+      <View style={styles.textColumn}>
+        <View style={styles.weightRow}>
+          <Text numberOfLines={1} style={styles.weightValue}>
+            {weight}
+          </Text>
+          <Text numberOfLines={1} style={styles.unitText}>
+            {' '}kg
+          </Text>
+        </View>
+
+        <Text numberOfLines={1} style={styles.updateText}>
+          Tap to update
+        </Text>
       </View>
     </TouchableOpacity>
   );
@@ -37,12 +46,27 @@ export default function WeightTrackerCard({ weight = '0.0', onPress }: WeightTra
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    backgroundColor: '#FEFEDF', // Background kuning lembut
-    borderRadius: 28,          // Sudut melengkung halus
-    padding: 24,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FBFBFB',
+    borderRadius: 24,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    gap: 12,
+  },
+  iconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#0A0D0C',
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.card,
+  },
+  textColumn: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
   },
   weightRow: {
     flexDirection: 'row',
@@ -50,33 +74,18 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   weightValue: {
-    fontSize: 38,
-    fontFamily: fonts.extraBold,
-    color: '#F65E01',          // Warna oranye utama
+    fontSize: 15,
+    fontFamily: fonts.bold,
+    color: '#1b1c18',
   },
   unitText: {
-    fontSize: 20,
-    fontFamily: fonts.bold,
-    color: '#F65E01',
-    marginLeft: 2,
-  },
-  cardTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontFamily: fonts.semiBold,
-    color: '#F65E01',          // Warna oranye utama
-    marginBottom: 14,
-  },
-  updateContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  updateIcon: {
-    marginRight: 4,
+    color: '#1b1c18',
   },
   updateText: {
-    fontSize: 12,
-    fontFamily: fonts.semiBold,
-    color: '#F65E01',          // Warna oranye utama
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    color: '#78716c',
   },
 });
