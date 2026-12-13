@@ -4,6 +4,8 @@ import { router } from 'expo-router';
 import UserProfile from '../../types/UserProfile';
 import PersonalDetails from '../../models/PersonalDetails';                    // BARU
 import PersonalDetailsSheet from '../../components/PersonalDetailsSheet';      // BARU
+import FoodPreferences from '../../models/FoodPreferences';                    // BARU
+import FoodPreferencesSheet from '../../components/profile/FoodPreferencesSheet'; // BARU
 import ProfileHeader from '../../components/profile/ProfileHeader';
 import ProfileAvatar from '../../components/profile/ProfileAvatar';
 import ProfileMenuItem from '../../components/profile/ProfileMenuItem';
@@ -12,6 +14,8 @@ interface ProfileScreenState {
   user: UserProfile;
   personalDetails: PersonalDetails;     // BARU
   showPersonalDetails: boolean;         // BARU
+  foodPreferences: FoodPreferences;     // BARU
+  showFoodPreferences: boolean;         // BARU
 }
 
 export default class ProfileScreen extends Component<{}, ProfileScreenState> {
@@ -38,6 +42,8 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
         heightCm: 170,
       }),
       showPersonalDetails: false,       // BARU
+      foodPreferences: FoodPreferences.empty(), // BARU: nanti diganti dari API
+      showFoodPreferences: false,       // BARU
     };
   }
 
@@ -70,7 +76,18 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
   };
 
   handleFoodPreferences = () => {
-    Alert.alert('Food Preferences', 'Navigasi ke halaman Food Preferences');
+    // Alert.alert('Food Preferences', 'Navigasi ke halaman Food Preferences');
+    this.setState({ showFoodPreferences: true });   // BARU: buka pop up
+  };
+
+  // BARU
+  handleCloseFoodPreferences = () => {
+    this.setState({ showFoodPreferences: false });
+  };
+
+  // BARU: dipanggil setelah Save di sheet berhasil
+  handleSavedFoodPreferences = (updated: FoodPreferences) => {
+    this.setState({ foodPreferences: updated });
   };
 
   handleToggleNotifications = (newValue: boolean) => {
@@ -80,7 +97,13 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
   };
 
   render() {
-    const { user, personalDetails, showPersonalDetails } = this.state;
+    const {
+      user,
+      personalDetails,
+      showPersonalDetails,
+      foodPreferences,        // BARU
+      showFoodPreferences,    // BARU
+    } = this.state;
 
     return (
       <View style={styles.screen}>
@@ -131,6 +154,14 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
           details={personalDetails}
           onClose={this.handleClosePersonalDetails}
           onSave={this.handleSavePersonalDetails}
+        />
+
+        {/* BARU: pop up Food Preferences */}
+        <FoodPreferencesSheet
+          visible={showFoodPreferences}
+          initialValue={foodPreferences}
+          onClose={this.handleCloseFoodPreferences}
+          onSaved={this.handleSavedFoodPreferences}
         />
       </View>
     );
