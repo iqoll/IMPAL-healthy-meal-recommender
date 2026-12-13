@@ -13,6 +13,7 @@ import './database/connection';
 
 // Import route modules
 import authRouter from './routes/auth';
+import chatRouter from './routes/chat';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -46,12 +47,12 @@ app.get('/health', (_req, res) => {
 // Routing utama
 // ============================================================
 app.use('/api/auth', authRouter);
+app.use('/api/chat', chatRouter);
 
 // TODO: Tambahkan route lain di sini seiring fitur berkembang
 // app.use('/api/profil',   profilRouter);
 // app.use('/api/bahan',    bahanMakananRouter);
 // app.use('/api/menu',     menuMakananRouter);
-// app.use('/api/chat',     chatAIRouter);
 
 // ============================================================
 // Global error handler (tangkap error yang tidak tertangani)
@@ -75,6 +76,10 @@ app.listen(PORT, () => {
   console.log(`🚀  Server berjalan di http://localhost:${PORT}`);
   console.log(`📋  Health check: http://localhost:${PORT}/health`);
   console.log(`🔐  Auth API:     http://localhost:${PORT}/api/auth`);
+  console.log(`💬  Chat API:     http://localhost:${PORT}/api/chat`);
+  if (!process.env.OPENROUTER_API_KEY?.trim()) {
+    console.warn('⚠️   OPENROUTER_API_KEY belum diisi di server/.env, fitur chat AI belum aktif.');
+  }
 });
 
 export default app;

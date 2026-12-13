@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/styles/global';
 import { ChatMessage } from '@/types/chat';
-import { INITIAL_MESSAGES, createUserMessage, sendChatMessage } from '@/services/chat';
+import { createUserMessage, sendChatMessage } from '@/services/chat';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import ChatHeader from '@/components/chat/ChatHeader';
 import ChatInput from '@/components/chat/ChatInput';
@@ -26,7 +26,7 @@ export default function ChatScreen() {
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const keyboardVisible = useKeyboardVisible();
 
-  const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
   const handleBack = () => {
@@ -35,11 +35,14 @@ export default function ChatScreen() {
   };
 
   const handleSend = async (text: string) => {
+    // Pesan sebelumnya dikirim sebagai riwayat agar AI paham konteks obrolan
+    const history = messages;
+
     setMessages((prev) => [...prev, createUserMessage(text)]);
     setIsTyping(true);
 
     try {
-      const reply = await sendChatMessage(text);
+      const reply = await sendChatMessage(text, history);
       setMessages((prev) => [...prev, reply]);
     } finally {
       setIsTyping(false);
