@@ -8,6 +8,8 @@ import CalorieGauge from '@/components/meals/CalorieGauge';
 import MacroSummary from '@/components/meals/MacroSummary';
 import MealsSectionHeader from '@/components/meals/MealsSectionHeader';
 import MealGroup from '@/components/meals/MealGroup';
+import LogFoodSheet from '@/components/log-food/LogFoodSheet';
+
 
 // Urutan & judul kelompok makanan yang ditampilkan
 const MEAL_GROUPS: { type: MealType; title: string }[] = [
@@ -42,44 +44,61 @@ const shiftDays = (date: Date, days: number) => {
 export default function MealsScreen() {
   const tabBarSpace = useTabBarSpace();
   const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [meals, setMeals] = useState<MealEntry[]>(MOCK_MEALS);
+  const [isLogFoodVisible, setIsLogFoodVisible] = useState(false);
 
-  const meals = MOCK_MEALS;
   const consumed = useMemo(
     () => meals.reduce((total, meal) => total + meal.calories, 0),
     [meals],
   );
 
+  const handleLogMeal = (newMeal: MealEntry) => {
+    setMeals((prevMeals) => [...prevMeals, newMeal]);
+  };
+
   return (
-    <ScrollView
-      style={globalStyles.container}
-      contentContainerStyle={{ paddingBottom: tabBarSpace }} // Konten paling bawah tidak tertutup tab bar
-      showsVerticalScrollIndicator={false}
-    >
-      <DateSelector
-        date={selectedDate}
-        onPrev={() => setSelectedDate((d) => shiftDays(d, -1))}
-        onNext={() => setSelectedDate((d) => shiftDays(d, 1))}
-      />
-
-      <CalorieGauge
-        consumed={consumed}
-        goal={CALORIE_GOAL}
-        onEditGoal={() => Alert.alert('Edit Target', 'Form edit target kalori menyusul.')}
-      />
-
-      <MacroSummary macros={MOCK_MACROS} />
-
-      <MealsSectionHeader
-        onLogMealsPress={() => Alert.alert('Log Meals', 'Halaman log meals menyusul.')}
-      />
-
-      {MEAL_GROUPS.map((group) => (
-        <MealGroup
-          key={group.type}
-          title={group.title}
-          meals={meals.filter((meal) => meal.type === group.type)}
+    <>
+      <ScrollView
+        style={globalStyles.container}
+        contentContainerStyle={{ paddingBottom: tabBarSpace }} // Konten paling bawah tidak tertutup tab bar
+        showsVerticalScrollIndicator={false}
+      >
+        <DateSelector
+          date={selectedDate}
+          onPrev={() => setSelectedDate((d) => shiftDays(d, -1))}
+          onNext={() => setSelectedDate((d) => shiftDays(d, 1))}
         />
-      ))}
-    </ScrollView>
+
+        <CalorieGauge
+          consumed={consumed}
+          goal={CALORIE_GOAL}
+          onEditGoal={() => Alert.alert('Edit Target', 'Form edit target kalori menyusul.')}
+        />
+
+        <MacroSummary macros={MOCK_MACROS} />
+
+        <MealsSectionHeader
+          onLogMealsPress={() => setIsLogFoodVisible(true)}
+        />
+
+        {MEAL_GROUPS.map((group) => (
+          <MealGroup
+            key={group.type}
+            title={group.title}
+            meals={meals.filter((meal) => meal.type === group.type)}
+          />
+        ))}
+      </ScrollView>
+
+     <LogFoodSheet
+  visible={isLogFoodVisible}
+  onClose={() => setIsLogFoodVisible(false)}
+  onLogMeal={handleLogMeal}
+  onPressAddNewMeal={(category) => {
+    setIsLogFoodVisible(false);
+    Alert.alert('Add New Meal', `Form tambah makanan baru (${category}) menyusul.`);
+  }}
+/>
+    </>
   );
 }
