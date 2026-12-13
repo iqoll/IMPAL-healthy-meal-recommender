@@ -1,9 +1,23 @@
+import { RowDataPacket } from 'mysql2';
+import pool from '../database/connection';
+
+// Kolom yang boleh dipakai untuk mengurutkan bahan dari database
+const KOLOM_URUT = {
+  tglKadaluarsa: 'tgl_kadaluarsa',
+  namaBahan: 'nama_bahan',
+  jumlahBahan: 'jumlah',
+} as const;
+
+export type UrutBahan = keyof typeof KOLOM_URUT;
+
 export class Bahan_Makanan {
   public bahanId: string;
   public kategoriBahan: string;
   public namaBahan: string;
   public jumlahBahan: number;
   public dateAdded: Date;
+  public satuan: string;
+  public tglKadaluarsa: Date | null;
 
   private static daftarBahan: Bahan_Makanan[] = [];
 
@@ -12,13 +26,49 @@ export class Bahan_Makanan {
     kategoriBahan: string,
     namaBahan: string,
     jumlahBahan: number,
-    dateAdded: Date = new Date()
+    dateAdded: Date = new Date(),
+    satuan: string = '',
+    tglKadaluarsa: Date | null = null
   ) {
     this.bahanId = bahanId;
     this.kategoriBahan = kategoriBahan;
     this.namaBahan = namaBahan;
     this.jumlahBahan = jumlahBahan;
     this.dateAdded = dateAdded;
+    this.satuan = satuan;
+    this.tglKadaluarsa = tglKadaluarsa;
+  }
+
+  // Ambil semua bahan milik pengguna dari tabel `bahan_makanan`, sudah diurutkan.
+  // Default: yang paling cepat kedaluwarsa lebih dulu (bahan tanpa tanggal di akhir).
+  public static async readAllBahanSorted(
+    userId: number,
+    sortBy: UrutBahan = 'tglKadaluarsa',
+    sortOrder: 'ASC' | 'DESC' = 'ASC'
+  ): Promise<Bahan_Makanan[]> {
+    const kolom = KOLOM_URUT[sortBy] ?? KOLOM_URUT.tglKadaluarsa; // whitelist, aman dari SQL injection
+    const arah = sortOrder === 'DESC' ? 'DESC' : 'ASC';
+
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT id_bahan, nama_bahan, jumlah, satuan, tgl_kadaluarsa
+         FROM bahan_makanan
+        WHERE id_pengguna = ?
+        ORDER BY ${kolom} IS NULL, ${kolom} ${arah}, id_bahan`,
+      [userId]
+    );
+
+    return rows.map(
+      (r) =>
+        new Bahan_Makanan(
+          String(r.id_bahan),
+          '',
+          r.nama_bahan,
+          Number(r.jumlah) || 0,
+          new Date(),
+          r.satuan ?? '',
+          r.tgl_kadaluarsa ? new Date(r.tgl_kadaluarsa) : null
+        )
+    );
   }
 
   // Method (+ public sesuai Tabel 3.3 DPPL)

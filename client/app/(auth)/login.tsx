@@ -13,6 +13,7 @@ import { colors } from '@/styles/global';
 import LoginHeader from '@/components/LoginHeader';
 import LoginForm from '@/components/LoginForm';
 import LoginFooter from '@/components/LoginFooter';
+import { setSession } from '@/services/session';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -44,6 +45,9 @@ export default function LoginScreen() {
       const result = await response.json();
       
       if (response.ok) {
+        // Simpan token agar request lain (mis. chat AI) tahu siapa penggunanya
+        if (result.token && result.user) setSession(result.token, result.user);
+
         // Jika sukses, tampilkan pesan dan arahkan ke halaman utama
         const userName = result.user?.nama || result.data?.nama || 'Pengguna';
         Alert.alert('Sukses', `Selamat datang, ${userName}!`);

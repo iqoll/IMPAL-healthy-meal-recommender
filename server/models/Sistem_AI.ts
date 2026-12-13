@@ -2,6 +2,9 @@
 // Interface tambahan sebagai representasi tipe data MenuMakanan
 
 import { Menu_Makanan } from "./Menu_Makanan";
+import { Preferensi } from "./Preferensi";
+import { Kebutuhan_Nutrisi } from "./Kebutuhan_Nutrisi";
+import { Bahan_Makanan } from "./Bahan_Makanan";
 import { PesanAI, mintaJawabanJSON, modelYangDipakai, OpenRouterError } from "../services/openrouter";
 
 // Bentuk rekomendasi resep yang dikirim ke aplikasi (sama dengan RecipeRecommendation di client)
@@ -25,7 +28,17 @@ export interface PesanRiwayat {
   text: string;
 }
 
+// Data pengguna yang dimuat oleh loadKonteksData() (Sequence Diagram #6)
+export interface KonteksPengguna {
+  preferensi: Preferensi | null;
+  kebutuhanNutrisi: Kebutuhan_Nutrisi | null;
+  bahanMakanan: Bahan_Makanan[];
+}
+
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+const KUNCI_KONTEKS = 'konteksPengguna';
+const MAX_BAHAN_DI_PROMPT = 30;
+const SATU_HARI_MS = 24 * 60 * 60 * 1000;
 
 const SYSTEM_PROMPT = `Kamu adalah MASEH AI, asisten gizi di aplikasi rekomendasi makanan sehat MASEH.
 
@@ -34,7 +47,6 @@ Aturan:
 - Jawaban singkat dan jelas, maksimal sekitar 120 kata. Format yang boleh dipakai hanya **teks tebal** dan daftar dengan baris baru diawali "- ". Jangan pakai judul, tabel, atau format markdown lain.
 - Jika pengguna meminta rekomendasi menu, makanan, atau resep, isi "recipe" dengan SATU menu yang paling cocok. Nilai gizi per porsi, berupa perkiraan yang realistis. "proteinTarget" adalah perkiraan target protein (gram) untuk waktu makan tersebut bagi orang dewasa pada umumnya. Di "text", jelaskan singkat kenapa menu itu cocok dan bahan utamanya.
 - Jika bukan permintaan menu, isi "recipe" dengan null.
-- Data profil, alergi, dan pantangan pengguna belum tersedia. Jika relevan, tanyakan alergi atau pantangannya.
 - Hanya bahas makanan, gizi, dan pola makan sehat. Tolak topik lain dengan sopan.
 - Kamu bukan pengganti dokter atau ahli gizi. Untuk kondisi medis, kehamilan, atau alergi berat, sarankan berkonsultasi dengan tenaga kesehatan.`;
 
@@ -81,16 +93,27 @@ export class Sistem_AI {
 
   // Metode-metode berdasarkan class diagram
   // Mengirim pertanyaan pengguna (beserta riwayat percakapan) ke model AI lewat OpenRouter
+  // Jika loadKonteksData() sudah dipanggil, data pengguna ikut dikirim ke model.
   public async processQuery(query: string, riwayat: PesanRiwayat[] = []): Promise<JawabanAI> {
     this.chatHistory = [...riwayat, { role: 'user', text: query }];
 
+    const konteks = this.contextMemory.get(KUNCI_KONTEKS) as KonteksPengguna | undefined;
+
     const messages: PesanAI[] = [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: `${SYSTEM_PROMPT}\n\n${Sistem_AI.buatPromptKonteks(konteks)}` },
       ...this.chatHistory.map((p) => ({ role: p.role, content: p.text })),
     ];
 
     const isi = await mintaJawabanJSON(messages, SKEMA_JAWABAN);
     const jawaban = Sistem_AI.bacaJawaban(isi);
+
+    // Target protein di kartu resep dihitung dari kebutuhan nutrisi pengguna, bukan tebakan model
+    if (jawaban.recipe && konteks?.kebutuhanNutrisi) {
+      jawaban.recipe.proteinTarget = Math.max(
+        1,
+        konteks.kebutuhanNutrisi.targetPerWaktuMakan(jawaban.recipe.mealType).protein,
+      );
+    }
 
     this.chatHistory.push({ role: 'assistant', text: jawaban.text });
     return jawaban;
@@ -120,15 +143,92 @@ public generateMenu(): Menu_Makanan {
     return this.generateMenu();
   }
 
-  public loadKonteksData(userId: string): void {
-    // TODO (Tahap 2): ambil Profil, Preferensi, dan Bahan_Makanan pengguna (DPPL 3.4.2)
-    // lalu simpan ke contextMemory dan sertakan di SYSTEM_PROMPT
-    console.log(`Memuat data konteks untuk pengguna dengan ID: ${userId}`);
+  // Sequence Diagram #6: getPreferences() -> getNutrisiData() -> readAllBahanSorted()
+  // Hasilnya disimpan di contextMemory lalu dipakai oleh processQuery().
+  public async loadKonteksData(userId: number): Promise<KonteksPengguna> {
+    const preferensi = (await Preferensi.getPreferences(userId))?.getPreferences() ?? null;
+    const kebutuhanNutrisi = (await Kebutuhan_Nutrisi.getNutrisiData(userId))?.getNutrisiData() ?? null;
+    const bahanMakanan = await Bahan_Makanan.readAllBahanSorted(userId);
+
+    const konteks: KonteksPengguna = { preferensi, kebutuhanNutrisi, bahanMakanan };
+    this.contextMemory.set(KUNCI_KONTEKS, konteks);
+    return konteks;
   }
 
   public clearChatHistory(): void {
     // Logika untuk menghapus riwayat percakapan
     this.chatHistory = [];
+  }
+
+  // Susun data pengguna menjadi teks untuk system prompt
+  private static buatPromptKonteks(konteks?: KonteksPengguna): string {
+    const adaData =
+      !!konteks && (!!konteks.preferensi || !!konteks.kebutuhanNutrisi || konteks.bahanMakanan.length > 0);
+    if (!adaData) {
+      return 'Data profil, alergi, dan pantangan pengguna belum tersedia. Jika relevan, tanyakan alergi atau pantangannya.';
+    }
+
+    const { preferensi, kebutuhanNutrisi, bahanMakanan } = konteks!;
+    const daftar = (list: string[] | undefined) => (list && list.length > 0 ? list.join(', ') : 'tidak ada');
+    const baris: string[] = ['DATA PENGGUNA (dari database aplikasi, gunakan untuk rekomendasi):'];
+
+    if (preferensi) {
+      baris.push(
+        `- Alergi: ${daftar(preferensi.allergies)}`,
+        `- Jenis diet: ${daftar(preferensi.dietRestrictions)}`,
+        `- Bahan yang tidak disukai: ${daftar(preferensi.dislikedIngredients)}`,
+      );
+    } else {
+      baris.push('- Preferensi (alergi/diet) belum diisi pengguna.');
+    }
+
+    if (kebutuhanNutrisi) {
+      const k = kebutuhanNutrisi;
+      const porsi = MEAL_TYPES.map((w) => {
+        const t = k.targetPerWaktuMakan(w);
+        return `${w} ±${t.kalori} kkal / ${t.protein} g protein`;
+      }).join('; ');
+      baris.push(
+        `- Kebutuhan harian: ${k.targetKalori} kkal, protein ${k.targetProtein} g, karbohidrat ${k.targetKarbohidrat} g, lemak ${k.targetLemak} g`,
+        `- Target per waktu makan: ${porsi}`,
+      );
+    } else {
+      baris.push('- Kebutuhan nutrisi harian belum dihitung.');
+    }
+
+    const hariIni = new Date();
+    hariIni.setHours(0, 0, 0, 0);
+    const layak: string[] = [];
+    const kedaluwarsa: string[] = [];
+    for (const b of bahanMakanan.slice(0, MAX_BAHAN_DI_PROMPT)) {
+      const jumlah = `${b.jumlahBahan}${b.satuan ? ' ' + b.satuan : ''}`;
+      if (!b.tglKadaluarsa) {
+        layak.push(`${b.namaBahan} (${jumlah})`);
+        continue;
+      }
+      const sisaHari = Math.round((b.tglKadaluarsa.getTime() - hariIni.getTime()) / SATU_HARI_MS);
+      if (sisaHari < 0) kedaluwarsa.push(b.namaBahan);
+      else layak.push(`${b.namaBahan} (${jumlah}, kedaluwarsa ${sisaHari === 0 ? 'hari ini' : `${sisaHari} hari lagi`})`);
+    }
+    baris.push(
+      layak.length > 0
+        ? `- Bahan yang tersedia di rumah (urut dari yang paling cepat kedaluwarsa): ${layak.join('; ')}`
+        : '- Pengguna belum mencatat bahan makanan di rumah.',
+    );
+    if (kedaluwarsa.length > 0) {
+      baris.push(`- Bahan yang SUDAH kedaluwarsa (jangan dipakai): ${kedaluwarsa.join(', ')}`);
+    }
+
+    baris.push(
+      '',
+      'Aturan rekomendasi berdasarkan data di atas:',
+      '- WAJIB: menu tidak boleh mengandung bahan alergi pengguna maupun turunannya (mis. alergi udang -> tanpa ebi/terasi udang; alergi kacang tanah -> tanpa bumbu kacang/selai kacang).',
+      '- Hindari bahan yang tidak disukai dan ikuti jenis diet pengguna.',
+      '- Utamakan bahan yang tersedia di rumah, terutama yang paling cepat kedaluwarsa. Sebutkan bahan rumah yang dipakai di "text".',
+      '- Sesuaikan kalori dan protein menu dengan target waktu makan yang diminta (jika tidak disebut, pilih yang paling sesuai).',
+      '- Jangan menanyakan alergi atau pantangan lagi karena datanya sudah tersedia.',
+    );
+    return baris.join('\n');
   }
 
   // Ubah teks JSON dari model menjadi JawabanAI yang aman dipakai aplikasi

@@ -1,9 +1,15 @@
 // server/routes/chat.ts
 // POST /api/chat — meneruskan pesan pengguna ke Sistem_AI (OpenRouter)
 // Body: { message: string, history?: { role: 'user' | 'assistant', text: string }[] }
+// Header opsional: Authorization: Bearer <token dari /api/auth/login>
+//   -> data preferensi, kebutuhan nutrisi, dan bahan makanan pengguna dipakai untuk rekomendasi
+//      (Sequence Diagram #6 Pemberian Rekomendasi Makanan).
 // Response sukses: { status: 'success', reply: { text, recipe | null } }
 
 import { Router, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+import { RowDataPacket } from 'mysql2';
+import pool from '../database/connection';
 import { Sistem_AI, PesanRiwayat } from '../models/Sistem_AI';
 import { OpenRouterError } from '../services/openrouter';
 
@@ -37,6 +43,37 @@ function bacaRiwayat(history: unknown): PesanRiwayat[] {
     .map((p) => ({ role: p.role, text: p.text.slice(0, 2000) }));
 }
 
+class TokenTidakValidError extends Error {}
+
+// Tentukan pengguna yang sedang chat:
+// 1. Dari token JWT (setelah login)
+// 2. Jika tidak ada token dan CHAT_DEMO_USER_EMAIL diisi di .env (khusus development), pakai akun itu
+// 3. Selain itu null -> AI menjawab tanpa data pengguna
+async function tentukanUserId(req: Request): Promise<number | null> {
+  const header = req.headers.authorization;
+  if (header?.startsWith('Bearer ')) {
+    const jwtSecret = process.env.JWT_SECRET || 'fallback_secret_ganti_ini'; // sama dengan routes/auth.ts
+    try {
+      const payload = jwt.verify(header.slice(7).trim(), jwtSecret) as { id?: unknown };
+      const id = Number(payload?.id);
+      if (Number.isInteger(id) && id > 0) return id;
+    } catch {
+      // jatuh ke error di bawah
+    }
+    throw new TokenTidakValidError('Token tidak valid atau kedaluwarsa');
+  }
+
+  const emailDemo = process.env.CHAT_DEMO_USER_EMAIL?.trim();
+  if (emailDemo) {
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT id_pengguna FROM pengguna WHERE email = ? LIMIT 1', [
+      emailDemo,
+    ]);
+    if (rows.length > 0) return Number(rows[0].id_pengguna);
+    console.warn(`[chat] CHAT_DEMO_USER_EMAIL=${emailDemo} tidak ditemukan di tabel pengguna`);
+  }
+  return null;
+}
+
 router.post('/', async (req: Request, res: Response) => {
   const { message, history } = (req.body ?? {}) as { message?: unknown; history?: unknown };
 
@@ -58,9 +95,19 @@ router.post('/', async (req: Request, res: Response) => {
 
   try {
     const sistemAI = new Sistem_AI();
+
+    // Sequence Diagram #6: loadKonteksData(userId) dulu, baru processQuery()
+    const userId = await tentukanUserId(req);
+    if (userId !== null) {
+      await sistemAI.loadKonteksData(userId);
+    }
+
     const reply = await sistemAI.processQuery(message.trim(), bacaRiwayat(history));
     return res.status(200).json({ status: 'success', reply });
   } catch (error: any) {
+    if (error instanceof TokenTidakValidError) {
+      return res.status(401).json({ status: 'error', message: 'Sesi login berakhir, silakan login ulang.' });
+    }
     console.error('[chat]', error?.message ?? error);
 
     if (error instanceof OpenRouterError) {

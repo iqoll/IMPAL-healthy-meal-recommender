@@ -1,5 +1,8 @@
 // Christine Mako 103042310118
 
+import { RowDataPacket } from 'mysql2';
+import pool from '../database/connection';
+
 export interface PreferensiData {
   allergies: string[];
   dietRestrictions: string[];
@@ -8,6 +11,7 @@ export interface PreferensiData {
 
 export interface PreferensiJSON extends PreferensiData {
   userId: string;
+  dislikedIngredients?: string[];
 }
 
 export class Preferensi implements PreferensiData {
@@ -15,12 +19,14 @@ export class Preferensi implements PreferensiData {
   allergies: string[];
   dietRestrictions: string[];
   foodPreferences: string[];
+  dislikedIngredients: string[]; // kolom bahan_tidak_disukai
 
   constructor(
     userId: string,
     allergies: string[] = [],
     dietRestrictions: string[] = [],
-    foodPreferences: string[] = []
+    foodPreferences: string[] = [],
+    dislikedIngredients: string[] = []
   ) {
     if (!userId || !userId.trim()) {
       throw new Error('userId wajib diisi');
@@ -29,6 +35,7 @@ export class Preferensi implements PreferensiData {
     this.allergies = Preferensi.normalisasi(allergies);
     this.dietRestrictions = Preferensi.normalisasi(dietRestrictions);
     this.foodPreferences = Preferensi.normalisasi(foodPreferences);
+    this.dislikedIngredients = Preferensi.normalisasi(dislikedIngredients);
   }
 
   // + addPreferences(): Preferensi
@@ -69,6 +76,25 @@ export class Preferensi implements PreferensiData {
     return this;
   }
 
+  // Ambil preferensi pengguna dari tabel `preferensi` (null jika belum diisi).
+  // Kolom teks di database berisi daftar yang dipisah koma, mis. "Udang, Kacang tanah".
+  static async getPreferences(userId: number): Promise<Preferensi | null> {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      'SELECT jenis_diet, alergi, bahan_tidak_disukai FROM preferensi WHERE id_pengguna = ? LIMIT 1',
+      [userId]
+    );
+    if (rows.length === 0) return null;
+
+    const r = rows[0];
+    return new Preferensi(
+      String(userId),
+      Preferensi.pecahDaftar(r.alergi),
+      Preferensi.pecahDaftar(r.jenis_diet),
+      [],
+      Preferensi.pecahDaftar(r.bahan_tidak_disukai)
+    );
+  }
+
   // Helper: hapus satu item dari salah satu daftar
   removeItem(kategori: keyof PreferensiData, item: string): Preferensi {
     this[kategori] = this[kategori].filter(
@@ -84,6 +110,7 @@ export class Preferensi implements PreferensiData {
       allergies: [...this.allergies],
       dietRestrictions: [...this.dietRestrictions],
       foodPreferences: [...this.foodPreferences],
+      dislikedIngredients: [...this.dislikedIngredients],
     };
   }
 
@@ -93,8 +120,15 @@ export class Preferensi implements PreferensiData {
       json.userId,
       json.allergies ?? [],
       json.dietRestrictions ?? [],
-      json.foodPreferences ?? []
+      json.foodPreferences ?? [],
+      json.dislikedIngredients ?? []
     );
+  }
+
+  // "a, b; c" -> ["a", "b", "c"] (juga dipisah per baris)
+  private static pecahDaftar(teks: unknown): string[] {
+    if (typeof teks !== 'string') return [];
+    return teks.split(/[,;\n]/);
   }
 
   // Trim, buang string kosong, dan hapus duplikat (tidak peka huruf besar/kecil)

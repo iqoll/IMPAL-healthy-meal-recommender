@@ -2,6 +2,7 @@
 // jadi API key AI tidak pernah ada di aplikasi.
 import Constants from 'expo-constants';
 import { ChatMessage } from '@/types/chat';
+import { getAuthToken } from '@/services/session';
 
 const CHAT_TIMEOUT_MS = 60_000;
 const MAX_HISTORY = 10;
@@ -28,11 +29,16 @@ const assistantMessage = (text: string): ChatMessage => ({
 export async function sendChatMessage(text: string, history: ChatMessage[] = []): Promise<ChatMessage> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+  const token = getAuthToken();
 
   try {
     const response = await fetch(getChatUrl(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        // Server memuat preferensi, kebutuhan nutrisi & bahan makanan pengguna dari token ini
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({
         message: text,
         history: history.slice(-MAX_HISTORY).map(({ role, text }) => ({ role, text })),
