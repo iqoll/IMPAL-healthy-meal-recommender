@@ -1,14 +1,14 @@
 import React, { Component } from 'react';
 import { View, ScrollView, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
-import UserProfile from '../../types/UserProfile';
-import PersonalDetails from '../../models/PersonalDetails';                    // BARU
-import PersonalDetailsSheet from '../../components/PersonalDetailsSheet';      // BARU
-import FoodPreferences from '../../models/FoodPreferences';                    // BARU
-import FoodPreferencesSheet from '../../components/profile/FoodPreferencesSheet'; // BARU
-import ProfileHeader from '../../components/profile/ProfileHeader';
-import ProfileAvatar from '../../components/profile/ProfileAvatar';
-import ProfileMenuItem from '../../components/profile/ProfileMenuItem';
+import UserProfile from '@/types/UserProfile';
+import PersonalDetails from '@/models/PersonalDetails';                    // BARU
+import PersonalDetailsSheet from '@/components/PersonalDetailsSheet';      // BARU
+import FoodPreferences from '@/models/FoodPreferences';                    // BARU
+import FoodPreferencesSheet from '@/components/profile/FoodPreferencesSheet'; // BARU
+import ProfileHeader from '@/components/profile/ProfileHeader';
+import ProfileAvatar from '@/components/profile/ProfileAvatar';
+import ProfileMenuItem from '@/components/profile/ProfileMenuItem';
 
 interface ProfileScreenState {
   user: UserProfile;

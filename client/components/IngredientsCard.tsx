@@ -2,7 +2,7 @@
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/shared/AppText';
-import { fonts, shadows } from '@/styles/global';
+import { fonts } from '@/styles/global';
 
 interface IngredientsCardProps {
   onPress?: () => void;
@@ -19,25 +19,24 @@ export default function IngredientsCard({
       onPress={onPress}
       activeOpacity={0.85}
     >
-      {/* Lingkaran Hitam dengan Ikon Plus di Dalam Lingkaran Putih */}
+      {/* Lingkaran hitam dengan ikon plus di dalam lingkaran putih */}
       <View style={styles.iconCircle}>
-        <View style={styles.innerPlusCircle}>
-          <Ionicons name="add" size={16} color="#FFFFFF" />
-        </View>
+        <Ionicons name="add-circle-outline" size={24} color="#FFFFFF" />
       </View>
 
-      {/* Teks Judul & Quick Log di Sebelah Kanan */}
+      {/* Judul & Quick log */}
       <View style={styles.textColumn}>
         <Text numberOfLines={1} style={styles.cardTitle}>
-          Log Food
+          Log Ingredients
         </Text>
 
         <TouchableOpacity
           onPress={onQuickLogPress ?? onPress}
           activeOpacity={0.7}
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          style={styles.quickLogButton}
         >
-          <Text numberOfLines={1} style={styles.quickLogText}>
+          <Text numberOfLines={1} style={styles.subtitleText}>
             Quick log
           </Text>
         </TouchableOpacity>
@@ -48,15 +47,14 @@ export default function IngredientsCard({
 
 const styles = StyleSheet.create({
   card: {
-    flex: 1,
-    minWidth: 0,
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FBFBFB',
     borderRadius: 24,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    gap: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    gap: 16,
   },
   iconCircle: {
     width: 48,
@@ -66,29 +64,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  innerPlusCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.8,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   textColumn: {
     flex: 1,
     minWidth: 0,
     justifyContent: 'center',
   },
+  quickLogButton: {
+    alignSelf: 'flex-start',
+  },
   cardTitle: {
     fontSize: 15,
-    fontFamily: fonts.bold,
-    color: '#1b1c18',
-    marginBottom: 2,
+    fontFamily: fonts.semiBold,
+    color: '#111111',
   },
-  quickLogText: {
-    fontSize: 13,
+  subtitleText: {
+    fontSize: 12,
     fontFamily: fonts.regular,
-    color: '#78716c',
+    color: '#8E8E93',
   },
 });

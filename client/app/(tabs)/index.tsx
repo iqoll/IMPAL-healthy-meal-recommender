@@ -36,8 +36,7 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   quickActionContainer: {
-    flexDirection: 'row',
-    gap: 12,           // Memberikan jarak antar kedua kartu
+    gap: 12,           // Kartu ditumpuk vertikal, selebar layar
     marginVertical: 12,
   },
 });

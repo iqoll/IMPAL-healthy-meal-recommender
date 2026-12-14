@@ -53,16 +53,8 @@ export default function TabLayout() {
         name="health"
         options={{ title: 'Health' }}
       />
-      <Tabs.Screen
-  name="profile"
-  options={{
-    title: 'Profile',
-    headerShown: false,
-    tabBarIcon: ({ color, size }) => (
-      <Ionicons name="person-outline" size={size} color={color} />
-    ),
-  }}
-/>
+
+      {/* Profile bukan tab: ada di app/profile.tsx (Stack), dibuka dari tombol profil di MainHeader */}
     </Tabs>
   );
 }
