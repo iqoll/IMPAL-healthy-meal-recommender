@@ -1,15 +1,33 @@
+import { useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { globalStyles } from '@/styles/global';
 import GreetingSection from '@/components/GreetingSection';
 import IngredientsCard from '@/components/IngredientsCard';
+import IngredientsSheet from '@/components/ingredients/IngredientsSheet';
 import WeightTrackerCard from '@/components/WeightTrackerCard';
 import MyTargetCard from '@/components/MyTargetCard';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
+import Ingredient, { SAMPLE_INGREDIENTS } from '@/models/Ingredient';
 
 export default function HomeScreen() {
   const router = useRouter();
   const tabBarSpace = useTabBarSpace();
+
+  // Data contoh dulu, nanti diganti dari API
+  const [ingredients, setIngredients] = useState<Ingredient[]>(SAMPLE_INGREDIENTS);
+  const [ingredientsSheet, setIngredientsSheet] = useState({ visible: false, startWithForm: false });
+
+  // id yang sudah ada = edit, selain itu bahan baru
+  const handleSaveIngredient = (saved: Ingredient) =>
+    setIngredients((prev) =>
+      prev.some((item) => item.id === saved.id)
+        ? prev.map((item) => (item.id === saved.id ? saved : item))
+        : [saved, ...prev],
+    );
+
+  const handleDeleteIngredient = (id: string) =>
+    setIngredients((prev) => prev.filter((item) => item.id !== id));
 
   return (
     <ScrollView
@@ -22,13 +40,22 @@ export default function HomeScreen() {
       
       <View style={styles.quickActionContainer}>
         <IngredientsCard 
-          onPress={() => router.push('/login')} // nanti diganti ke 
-          onQuickLogPress={() => router.push('/login')}
+          onPress={() => setIngredientsSheet({ visible: true, startWithForm: false })}
+          onQuickLogPress={() => setIngredientsSheet({ visible: true, startWithForm: true })}
         />
         <WeightTrackerCard
           onPress={() => router.push('/login')} // nanti diganti ke 
         />
       </View>
+
+      <IngredientsSheet
+        visible={ingredientsSheet.visible}
+        startWithForm={ingredientsSheet.startWithForm}
+        ingredients={ingredients}
+        onClose={() => setIngredientsSheet((prev) => ({ ...prev, visible: false }))}
+        onSave={handleSaveIngredient}
+        onDelete={handleDeleteIngredient}
+      />
     </ScrollView>
   );
 }
