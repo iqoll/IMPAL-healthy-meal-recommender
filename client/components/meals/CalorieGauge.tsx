@@ -5,6 +5,7 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Text } from '@/shared/AppText';
 import { fonts } from '@/styles/global';
 import { SCREEN_PADDING } from '@/constants/layout';
+import { formatNumber } from '@/utils/format';
 import CalorieGoalPill from './CalorieGoalPill';
 
 interface CalorieGaugeProps {
@@ -15,10 +16,6 @@ interface CalorieGaugeProps {
 
 const MAX_SIZE = 320;
 const STROKE_WIDTH = 22;
-
-// 1850 -> "1.850"
-const formatNumber = (value: number) =>
-  Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
 export default function CalorieGauge({ consumed, goal, onEditGoal }: CalorieGaugeProps) {
   const { width: screenWidth } = useWindowDimensions();
