@@ -90,15 +90,11 @@ export default function MealsScreen() {
         ))}
       </ScrollView>
 
-     <LogFoodSheet
-  visible={isLogFoodVisible}
-  onClose={() => setIsLogFoodVisible(false)}
-  onLogMeal={handleLogMeal}
-  onPressAddNewMeal={(category) => {
-    setIsLogFoodVisible(false);
-    Alert.alert('Add New Meal', `Form tambah makanan baru (${category}) menyusul.`);
-  }}
-/>
+      <LogFoodSheet
+    visible={isLogFoodVisible}
+    onClose={() => setIsLogFoodVisible(false)}
+    onLogMeal={handleLogMeal}
+  />
     </>
   );
 }
