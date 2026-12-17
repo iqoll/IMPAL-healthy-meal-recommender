@@ -2,9 +2,14 @@
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 // 17 Dec 2026
 export const formatShortDate = (date: Date) =>
   `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+
+// Thursday, 17 Dec 2026
+export const formatLongDate = (date: Date) => `${WEEKDAYS_LONG[date.getDay()]}, ${formatShortDate(date)}`;
 
 export const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
