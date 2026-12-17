@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
-import { useRouter } from 'expo-router';
 import { globalStyles } from '@/styles/global';
 import GreetingSection from '@/components/GreetingSection';
 import IngredientsCard from '@/components/IngredientsCard';
 import IngredientsSheet from '@/components/ingredients/IngredientsSheet';
 import WeightTrackerCard from '@/components/WeightTrackerCard';
 import MyTargetCard from '@/components/MyTargetCard';
-import { useTabBarSpace } from '@/hooks/useTabBarSpace';
+import UpdateWeightSheet from '@/components/UpdateWeightSheet';
+import WeightEntry from '@/models/WeightEntry';
 import Ingredient, { SAMPLE_INGREDIENTS } from '@/models/Ingredient';
+import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 
 export default function HomeScreen() {
-  const router = useRouter();
   const tabBarSpace = useTabBarSpace();
 
+  // ---------- Ingredients ----------
   // Data contoh dulu, nanti diganti dari API
   const [ingredients, setIngredients] = useState<Ingredient[]>(SAMPLE_INGREDIENTS);
   const [ingredientsSheet, setIngredientsSheet] = useState({ visible: false, startWithForm: false });
@@ -29,25 +30,38 @@ export default function HomeScreen() {
   const handleDeleteIngredient = (id: string) =>
     setIngredients((prev) => prev.filter((item) => item.id !== id));
 
-  return (
-    <ScrollView
-      style={globalStyles.container}
-      contentContainerStyle={{ paddingBottom: tabBarSpace }} // Konten paling bawah tidak tertutup tab bar
-      showsVerticalScrollIndicator={false}
-    >
-      <GreetingSection userName='Jane Doe'/>
-      <MyTargetCard />
-      
-      <View style={styles.quickActionContainer}>
-        <IngredientsCard 
-          onPress={() => setIngredientsSheet({ visible: true, startWithForm: false })}
-          onQuickLogPress={() => setIngredientsSheet({ visible: true, startWithForm: true })}
-        />
-        <WeightTrackerCard
-          onPress={() => router.push('/login')} // nanti diganti ke 
-        />
-      </View>
+  // ---------- Update Weight ----------
+  const [showUpdateWeight, setShowUpdateWeight] = useState(false);
+  const [latestWeightKg, setLatestWeightKg] = useState(0); // nanti diisi dari API
 
+  // Dipanggil saat tombol Update ditekan (throw error kalau gagal -> sheet tetap terbuka)
+  const handleSaveWeight = async (entry: WeightEntry) => {
+    // TODO: panggil API di sini, kirim entry.dateKey dan entry.weightKg
+    setLatestWeightKg(entry.weightKg);
+  };
+
+  return (
+    <>
+      <ScrollView
+        style={globalStyles.container}
+        contentContainerStyle={{ paddingBottom: tabBarSpace }} // Konten paling bawah tidak tertutup tab bar
+        showsVerticalScrollIndicator={false}
+      >
+        <GreetingSection userName='Jane Doe'/>
+        <MyTargetCard />
+
+        <View style={styles.quickActionContainer}>
+          <IngredientsCard
+            onPress={() => setIngredientsSheet({ visible: true, startWithForm: false })}
+            onQuickLogPress={() => setIngredientsSheet({ visible: true, startWithForm: true })}
+          />
+          <WeightTrackerCard
+            onPress={() => setShowUpdateWeight(true)}
+          />
+        </View>
+      </ScrollView>
+
+      {/* Pop up (Modal, jadi posisinya bebas) */}
       <IngredientsSheet
         visible={ingredientsSheet.visible}
         startWithForm={ingredientsSheet.startWithForm}
@@ -56,10 +70,15 @@ export default function HomeScreen() {
         onSave={handleSaveIngredient}
         onDelete={handleDeleteIngredient}
       />
-    </ScrollView>
+      <UpdateWeightSheet
+        visible={showUpdateWeight}
+        initialWeightKg={latestWeightKg > 0 ? latestWeightKg : 60}
+        onClose={() => setShowUpdateWeight(false)}
+        onSaved={handleSaveWeight}
+      />
+    </>
   );
 }
-
 
 const styles = StyleSheet.create({
   quickActionContainer: {
