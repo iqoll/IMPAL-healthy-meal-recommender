@@ -3,7 +3,7 @@
 import { View, StyleSheet } from 'react-native';
 import { Text } from '@/shared/AppText';
 import { fonts } from '@/styles/global';
-import GradientCard from './GradientCard';
+import GradientCard from '@/shared/GradientCard';
 import HydrationTarget from './HydrationTarget';
 import WaterDrop from './WaterDrop';
 import LogHydrationInput from './LogHydrationInput';

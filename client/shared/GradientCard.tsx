@@ -1,5 +1,5 @@
-// components/health/GradientCard.tsx
-// Kartu dengan latar gradasi putih -> peach dan border oranye tipis (dipakai di halaman Health)
+// shared/GradientCard.tsx
+// Kartu dengan latar gradasi putih -> peach dan border oranye tipis (dipakai di halaman Health & Calendar)
 import { ReactNode, useId } from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';

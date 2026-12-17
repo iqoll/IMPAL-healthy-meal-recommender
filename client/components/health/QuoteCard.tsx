@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { Text } from '@/shared/AppText';
 import { colors, fonts } from '@/styles/global';
 import { Quote } from '@/constants/quotes';
-import GradientCard from './GradientCard';
+import GradientCard from '@/shared/GradientCard';
 
 interface QuoteCardProps {
   quote: Quote;
