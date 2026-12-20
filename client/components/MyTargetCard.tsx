@@ -1,6 +1,6 @@
 // components/MyTargetCard.tsx
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Text } from '@/shared/AppText';
 import { fonts, shadows } from '@/styles/global';
@@ -15,10 +15,11 @@ interface MacroItem {
 interface MyTargetCardProps {
   calories?: number;
   calorieGoal?: number;
-  calorieProgress?: number; // 0 - 1
+  calorieProgress?: number; // 0 - 1 (opsional, default dihitung dari calories / calorieGoal)
   protein?: MacroItem;
   carbs?: MacroItem;
   fats?: MacroItem;
+  onEditGoal?: () => void;
 }
 
 const RING_SIZE = 136;
@@ -27,62 +28,74 @@ const RADIUS = (RING_SIZE - STROKE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export default function MyTargetCard({
-  calories = 550,
-  calorieGoal = 2400,
-  calorieProgress = 0.54,
-  protein = { label: 'Protein', current: 10, target: 30, progress: 0.46 },
-  carbs = { label: 'Carbs', current: 12, target: 250, progress: 0.46 },
-  fats = { label: 'Fats', current: 14, target: 16, progress: 0.46 },
+  calories = 0,
+  calorieGoal = 0,
+  calorieProgress,
+  protein = { label: 'Protein', current: 0, target: 0 },
+  carbs = { label: 'Carbs', current: 0, target: 0 },
+  fats = { label: 'Fats', current: 0, target: 0 },
+  onEditGoal,
 }: MyTargetCardProps) {
-  const clampedCalorieProgress = Math.max(0, Math.min(1, calorieProgress));
+  const computedCalorieProgress = calorieGoal > 0 ? calories / calorieGoal : 0;
+  const rawCalorieProgress = calorieProgress ?? computedCalorieProgress;
+  const clampedCalorieProgress = Math.max(0, Math.min(1, rawCalorieProgress));
   const strokeDashoffset = CIRCUMFERENCE * (1 - clampedCalorieProgress);
 
   const macros = [protein, carbs, fats];
 
   return (
     <View style={styles.card}>
-      {/* Sisi Kiri: Lingkaran Kalori dengan Gradasi 4 Stops */}
-      <View style={styles.ringWrapper}>
-        <Svg width={RING_SIZE} height={RING_SIZE} style={styles.svg}>
-          <Defs>
-            <LinearGradient
-              id="calorieArcGradient"
-              x1="15%"
-              y1="5%"
-              x2="95%"
-              y2="85%"
-            >
-              <Stop offset="0%" stopColor="#E45700" />
-              <Stop offset="35%" stopColor="#F98E4D" />
-              <Stop offset="71%" stopColor="#FCBF9A" />
-              <Stop offset="100%" stopColor="#FFFFC0" />
-            </LinearGradient>
-          </Defs>
+      {/* Sisi Kiri: Lingkaran Kalori dengan Gradasi 4 Stops (klik untuk edit target) */}
+      <TouchableOpacity
+        style={styles.ringWrapper}
+        onPress={onEditGoal}
+        activeOpacity={0.75}
+        disabled={!onEditGoal}
+        accessibilityRole="button"
+        accessibilityLabel="Edit calories and nutrients target"
+      >
+        <View style={styles.svg} pointerEvents="none">
+          <Svg width={RING_SIZE} height={RING_SIZE}>
+            <Defs>
+              <LinearGradient
+                id="calorieArcGradient"
+                x1="15%"
+                y1="5%"
+                x2="95%"
+                y2="85%"
+              >
+                <Stop offset="0%" stopColor="#E45700" />
+                <Stop offset="35%" stopColor="#F98E4D" />
+                <Stop offset="71%" stopColor="#FCBF9A" />
+                <Stop offset="100%" stopColor="#FFFFC0" />
+              </LinearGradient>
+            </Defs>
 
-          <Circle
-            cx={RING_SIZE / 2}
-            cy={RING_SIZE / 2}
-            r={RADIUS}
-            stroke="#F9E8DA"
-            strokeWidth={STROKE_WIDTH}
-            fill="none"
-          />
-
-          {clampedCalorieProgress > 0 && (
             <Circle
               cx={RING_SIZE / 2}
               cy={RING_SIZE / 2}
               r={RADIUS}
-              stroke="url(#calorieArcGradient)"
+              stroke="#F9E8DA"
               strokeWidth={STROKE_WIDTH}
-              strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-              strokeDashoffset={strokeDashoffset}
-              strokeLinecap="round"
               fill="none"
-              transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
             />
-          )}
-        </Svg>
+
+            {clampedCalorieProgress > 0 && (
+              <Circle
+                cx={RING_SIZE / 2}
+                cy={RING_SIZE / 2}
+                r={RADIUS}
+                stroke="url(#calorieArcGradient)"
+                strokeWidth={STROKE_WIDTH}
+                strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
+                strokeDashoffset={strokeDashoffset}
+                strokeLinecap="round"
+                fill="none"
+                transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
+              />
+            )}
+          </Svg>
+        </View>
 
         <View style={styles.ringCenterContent} pointerEvents="none">
           <Text numberOfLines={1} style={styles.calorieValue}>
@@ -92,7 +105,7 @@ export default function MyTargetCard({
             /{calorieGoal} Kcal
           </Text>
         </View>
-      </View>
+      </TouchableOpacity>
 
       {/* Sisi Kanan: Daftar Nutrisi */}
       <View style={styles.macrosColumn}>

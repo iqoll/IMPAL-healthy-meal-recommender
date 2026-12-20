@@ -1,20 +1,15 @@
 // Mengirim pesan chat ke server (POST /api/chat). Server yang memanggil OpenRouter,
 // jadi API key AI tidak pernah ada di aplikasi.
-import Constants from 'expo-constants';
 import { ChatMessage } from '@/types/chat';
 import { getAuthToken } from '@/services/session';
+import { getApiBaseUrl } from '@/services/api';
 
 const CHAT_TIMEOUT_MS = 60_000;
 const MAX_HISTORY = 10;
 const ERROR_TEXT = 'Terjadi kesalahan pada sistem, coba lagi nanti.';
 const OFFLINE_TEXT = 'Gagal terhubung ke server. Pastikan backend aktif.';
 
-// Ambil IP komputer dari Metro bundler saat berjalan via Expo Go / device fisik
-function getChatUrl() {
-  const debuggerHost = Constants.expoConfig?.hostUri;
-  const hostIp = debuggerHost ? debuggerHost.split(':')[0] : '192.168.100.13';
-  return `http://${hostIp}:5000/api/chat`;
-}
+const getChatUrl = () => `${getApiBaseUrl()}/api/chat`;
 
 const createId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 

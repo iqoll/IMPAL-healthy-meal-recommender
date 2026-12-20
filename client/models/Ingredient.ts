@@ -20,14 +20,36 @@ export type IngredientSort = (typeof INGREDIENT_SORTS)[number];
 export const MAX_NAME_LENGTH = 100;
 const MAX_QUANTITY = 100000;
 
+// Data lama di database bisa belum punya kategori, atau memakai satuan lain (mis. "ikat").
+// Data itu tetap ditampilkan; saat diedit, pengguna diminta memilih kategori & satuan yang tersedia.
 export interface IngredientData {
   id: string;
+  name: string;
+  category: IngredientCategory | null;
+  quantity: number;
+  unit: string;
+  addedAt: Date;
+  expiryDate: Date | null;
+}
+
+// Bentuk data dari backend (GET /api/ingredients)
+export interface IngredientJSON {
+  id: string;
+  name: string;
+  category: string | null;
+  quantity: number;
+  unit: string;
+  addedAt: string;            // ISO
+  expiryDate: string | null;  // YYYY-MM-DD
+}
+
+// Bentuk data yang dikirim ke backend (POST / PUT)
+export interface IngredientPayload {
   name: string;
   category: IngredientCategory;
   quantity: number;
   unit: IngredientUnit;
-  addedAt: Date;
-  expiryDate: Date | null;
+  expiryDate: string | null;  // YYYY-MM-DD
 }
 
 // Representasi data saat diisi di form
@@ -35,9 +57,21 @@ export interface IngredientFormData {
   name: string;
   category: IngredientCategory | null;
   quantity: string;
-  unit: IngredientUnit;
+  unit: IngredientUnit | null;
   expiryDate: Date | null;
 }
+
+const isCategory = (value: unknown): value is IngredientCategory =>
+  INGREDIENT_CATEGORIES.includes(value as IngredientCategory);
+const isUnit = (value: unknown): value is IngredientUnit => INGREDIENT_UNITS.includes(value as IngredientUnit);
+
+const pad = (n: number) => String(n).padStart(2, '0');
+// Tanggal tanpa jam dikirim sebagai YYYY-MM-DD menurut waktu lokal, agar tidak bergeser karena zona waktu
+const toDateKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const fromDateKey = (key: string) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
 
 export type IngredientErrors = Partial<Record<keyof IngredientFormData, string>>;
 
@@ -55,14 +89,15 @@ export default class Ingredient {
   // ---------- Getter ----------
   get id(): string { return this.data.id; }
   get name(): string { return this.data.name; }
-  get category(): IngredientCategory { return this.data.category; }
+  get category(): IngredientCategory | null { return this.data.category; }
   get quantity(): number { return this.data.quantity; }
-  get unit(): IngredientUnit { return this.data.unit; }
+  get unit(): string { return this.data.unit; }
   get addedAt(): Date { return this.data.addedAt; }
   get expiryDate(): Date | null { return this.data.expiryDate; }
 
   // ---------- Format tampilan ----------
-  get quantityLabel(): string { return `${this.quantity} ${this.unit}`; }
+  get quantityLabel(): string { return `${this.quantity} ${this.unit}`.trim(); }
+  get categoryLabel(): string { return this.category ?? 'No category'; }
 
   // Contoh: "Added 25 Nov"
   get addedLabel(): string {
@@ -79,8 +114,31 @@ export default class Ingredient {
       name: this.name,
       category: this.category,
       quantity: String(this.quantity),
-      unit: this.unit,
+      unit: isUnit(this.unit) ? this.unit : null,
       expiryDate: this.expiryDate,
+    };
+  }
+
+  static fromJSON(json: IngredientJSON): Ingredient {
+    return new Ingredient({
+      id: String(json.id),
+      name: json.name,
+      category: isCategory(json.category) ? json.category : null,
+      quantity: Number(json.quantity) || 0,
+      unit: json.unit ?? '',
+      addedAt: new Date(json.addedAt),
+      expiryDate: json.expiryDate ? fromDateKey(json.expiryDate) : null,
+    });
+  }
+
+  // Hanya dipanggil untuk data yang sudah lolos fromForm (kategori & satuan pasti valid)
+  toPayload(): IngredientPayload {
+    return {
+      name: this.name,
+      category: this.category as IngredientCategory,
+      quantity: this.quantity,
+      unit: this.unit as IngredientUnit,
+      expiryDate: this.expiryDate ? toDateKey(this.expiryDate) : null,
     };
   }
 
@@ -95,8 +153,9 @@ export default class Ingredient {
     if (!name) errors.name = 'Ingredient name is required';
     if (!form.category) errors.category = 'Choose a category';
     if (!(quantity > 0 && quantity <= MAX_QUANTITY)) errors.quantity = `Must be 0.01–${MAX_QUANTITY}`;
+    if (!form.unit) errors.unit = 'Choose a unit';
 
-    if (!form.category || Object.keys(errors).length > 0) {
+    if (!form.category || !form.unit || Object.keys(errors).length > 0) {
       return { ingredient: null, errors };
     }
 
@@ -126,16 +185,3 @@ export default class Ingredient {
     });
   }
 }
-
-// Data contoh, nanti diganti dari API
-const daysFromNow = (days: number) => {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
-};
-
-export const SAMPLE_INGREDIENTS: Ingredient[] = [
-  new Ingredient({ id: 's1', name: 'Dada Ayam', category: 'Meat', quantity: 500, unit: 'g', addedAt: daysFromNow(0), expiryDate: daysFromNow(2) }),
-  new Ingredient({ id: 's2', name: 'Bayam', category: 'Veggies', quantity: 300, unit: 'g', addedAt: daysFromNow(-3), expiryDate: daysFromNow(1) }),
-  new Ingredient({ id: 's3', name: 'Telur Ayam', category: 'Other', quantity: 1000, unit: 'g', addedAt: daysFromNow(-3), expiryDate: null }),
-  new Ingredient({ id: 's4', name: 'Roti Gandum', category: 'Grains', quantity: 500, unit: 'g', addedAt: daysFromNow(-3), expiryDate: daysFromNow(5) }),
-];

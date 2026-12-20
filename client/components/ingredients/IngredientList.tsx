@@ -1,7 +1,7 @@
 // components/ingredients/IngredientList.tsx
 // Tampilan daftar: filter kategori, urutan, tombol tambah, dan baris-baris bahan.
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/shared/AppText';
 import IngredientChip from '@/components/ingredients/IngredientChip';
@@ -16,6 +16,9 @@ import { colors, fonts } from '@/styles/global';
 
 interface IngredientListProps {
   ingredients: Ingredient[];
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   onAdd: () => void;
   onEdit: (ingredient: Ingredient) => void;
   onDelete: (ingredient: Ingredient) => void;
@@ -23,7 +26,15 @@ interface IngredientListProps {
 
 const FILTERS: ('All' | IngredientCategory)[] = ['All', ...INGREDIENT_CATEGORIES];
 
-export default function IngredientList({ ingredients, onAdd, onEdit, onDelete }: IngredientListProps) {
+export default function IngredientList({
+  ingredients,
+  loading,
+  error,
+  onRetry,
+  onAdd,
+  onEdit,
+  onDelete,
+}: IngredientListProps) {
   const [filter, setFilter] = useState<'All' | IngredientCategory>('All');
   const [sort, setSort] = useState<IngredientSort>('Newest');
   const [showSort, setShowSort] = useState(false);
@@ -89,10 +100,20 @@ export default function IngredientList({ ingredients, onAdd, onEdit, onDelete }:
             onDelete={() => onDelete(item)}
           />
         ))}
-        {visible.length === 0 ? (
+        {/* Saat memuat ulang, daftar lama tetap tampil; status hanya muncul jika daftar kosong */}
+        {visible.length === 0 && loading ? <ActivityIndicator style={styles.status} color={colors.primary} /> : null}
+        {visible.length === 0 && !loading && !error ? (
           <Text style={styles.empty}>
             {filter === 'All' ? 'No ingredients yet.' : `No ingredients in ${filter}.`}
           </Text>
+        ) : null}
+        {error && !loading ? (
+          <View style={styles.status}>
+            <Text style={styles.empty}>{error}</Text>
+            <TouchableOpacity onPress={onRetry} hitSlop={8} activeOpacity={0.7}>
+              <Text style={styles.retry}>Try again</Text>
+            </TouchableOpacity>
+          </View>
         ) : null}
       </ScrollView>
     </>
@@ -151,5 +172,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#8E8E93',
     textAlign: 'center',
+  },
+  status: {
+    marginTop: 24,
+    alignItems: 'center',
+    gap: 8,
+  },
+  retry: {
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    color: colors.primary,
   },
 });

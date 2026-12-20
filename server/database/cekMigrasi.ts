@@ -1,0 +1,32 @@
+// database/cekMigrasi.ts
+// Mengingatkan di terminal jika database belum memakai migrasi terbaru (folder database/migrasi).
+
+import { RowDataPacket } from 'mysql2';
+import pool from './connection';
+
+// Kolom terakhir dari setiap migrasi: jika belum ada, migrasi itu belum dijalankan
+const KOLOM_WAJIB = [
+  { file: '001-tahap1.sql', tabel: 'bahan_makanan', kolom: 'ditambahkan_pada' },
+  { file: '001-tahap1.sql', tabel: 'pengguna', kolom: 'no_hp' },
+  { file: '002-tahap2.sql', tabel: 'menu_makanan', kolom: 'tersimpan' },
+  { file: '002-tahap2.sql', tabel: 'log_kalender', kolom: 'porsi' },
+  { file: '002-tahap2.sql', tabel: 'log_berat_badan', kolom: 'berat_kg' },
+  { file: '003-food-preferences.sql', tabel: 'preferensi', kolom: 'masakan_favorit' },
+];
+
+export async function cekMigrasi() {
+  try {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT TABLE_NAME AS tabel, COLUMN_NAME AS kolom
+         FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()`,
+    );
+    const ada = new Set(rows.map((r) => `${r.tabel}.${r.kolom}`));
+    const belum = [...new Set(KOLOM_WAJIB.filter((k) => !ada.has(`${k.tabel}.${k.kolom}`)).map((k) => k.file))];
+    for (const file of belum) {
+      console.warn(`⚠️   Database belum dimigrasi. Jalankan: mysql -uroot maseh_db < database/migrasi/${file}`);
+    }
+  } catch {
+    // Koneksi gagal sudah dilaporkan oleh database/connection.ts
+  }
+}

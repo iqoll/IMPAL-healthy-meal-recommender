@@ -9,35 +9,32 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { MealEntry, MealType } from '@/types/meal';
+import { MealType } from '@/types/meal';
 import MealCategoryTabs from './MealCategoryTabs';
 import MealOptionCard, { SavedMealOption } from './MealOptionCard';
 import NewMealForm, { NewMealFormData } from './NewMealForm';
-
-const DEFAULT_MEALS: SavedMealOption[] = [
-  { id: '1', name: 'Bakso', calories: 325 },
-  { id: '2', name: 'Ayam Lalapan', calories: 325 },
-  { id: '3', name: 'Nasi Goreng', calories: 615 },
-];
 
 type SheetMode = 'list' | 'new';
 
 interface LogFoodSheetProps {
   visible: boolean;
   onClose: () => void;
-  meals?: SavedMealOption[];
+  meals: SavedMealOption[];  // daftar "My meals" dari server
+  mealsLoading?: boolean;
+  mealsError?: string | null;
   initialCategory?: MealType;
-  onLogMeal?: (meal: MealEntry) => void;
-  onSaveToMyMeals?: (meal: SavedMealOption) => void;
-  onSubmitNewMeal?: (data: NewMealFormData, category: MealType) => void;
+  // Disimpan ke server oleh parent. Throw error jika gagal -> pop up tetap terbuka.
+  onAddSavedMeal: (meal: SavedMealOption, category: MealType) => Promise<void>;
+  onSubmitNewMeal: (data: NewMealFormData, category: MealType) => Promise<void>;
 }
 
 interface LogFoodSheetState {
   selectedCategory: MealType;
   mode: SheetMode;
-  savedMeals: SavedMealOption[];
+  submitting: boolean;
 }
 
 export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSheetState> {
@@ -47,7 +44,7 @@ export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSh
     this.state = {
       selectedCategory: props.initialCategory || 'breakfast',
       mode: 'list',
-      savedMeals: props.meals || DEFAULT_MEALS,
+      submitting: false,
     };
   }
 
@@ -64,35 +61,34 @@ export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSh
         this.setState({ mode: 'list' });
       }
     }
-
-    if (prevProps.meals !== this.props.meals && this.props.meals) {
-      this.setState({ savedMeals: this.props.meals });
-    }
   }
 
   handleClose = () => {
+    if (this.state.submitting) return;
     this.setState({ mode: 'list' });
     this.props.onClose();
   };
+
+  // Jalankan simpan ke server; berhasil -> tutup, gagal -> tetap terbuka (pesan error dari parent)
+  private async submit(save: () => Promise<void>) {
+    if (this.state.submitting) return;
+    this.setState({ submitting: true });
+    try {
+      await save();
+      this.setState({ submitting: false, mode: 'list' });
+      this.props.onClose();
+    } catch {
+      this.setState({ submitting: false });
+    }
+  }
 
   handleSelectCategory = (category: MealType) => {
     this.setState({ selectedCategory: category });
   };
 
   handleAddMeal = (meal: SavedMealOption) => {
-    const { onLogMeal } = this.props;
     const { selectedCategory } = this.state;
-
-    if (onLogMeal) {
-      onLogMeal({
-        id: `${meal.id}-${Date.now()}`,
-        name: meal.name,
-        calories: meal.calories,
-        type: selectedCategory,
-      });
-    }
-
-    this.handleClose();
+    this.submit(() => this.props.onAddSavedMeal(meal, selectedCategory));
   };
 
   handleOpenNewMealForm = () => {
@@ -104,46 +100,34 @@ export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSh
   };
 
   handleSubmitNewMeal = (data: NewMealFormData) => {
-    const { onLogMeal, onSaveToMyMeals, onSubmitNewMeal } = this.props;
     const { selectedCategory } = this.state;
-
-    const timestamp = Date.now();
-    const totalCalories = Math.round(data.calories * data.portion);
-
-    if (data.saveToMyMeals) {
-      const newSavedOption: SavedMealOption = {
-        id: `custom-${timestamp}`,
-        name: data.name,
-        calories: data.calories, // disimpan per porsi untuk "My meals"
-      };
-
-      this.setState((prev) => ({
-        savedMeals: [newSavedOption, ...prev.savedMeals],
-      }));
-
-      if (onSaveToMyMeals) {
-        onSaveToMyMeals(newSavedOption);
-      }
-    }
-
-    if (onSubmitNewMeal) {
-      onSubmitNewMeal(data, selectedCategory);
-    }
-
-    if (onLogMeal) {
-      onLogMeal({
-        id: `new-${timestamp}`,
-        name: data.name,
-        calories: totalCalories,
-        type: selectedCategory,
-      });
-    }
-
-    this.handleClose();
+    this.submit(() => this.props.onSubmitNewMeal(data, selectedCategory));
   };
 
+  renderSavedMeals() {
+    const { meals, mealsLoading, mealsError } = this.props;
+    const { submitting } = this.state;
+
+    if (mealsLoading && meals.length === 0) {
+      return <ActivityIndicator style={styles.stateBox} color="#FA5A00" />;
+    }
+    if (mealsError && meals.length === 0) {
+      return <Text style={[styles.stateBox, styles.stateText]}>{mealsError}</Text>;
+    }
+    if (meals.length === 0) {
+      return (
+        <Text style={[styles.stateBox, styles.stateText]}>
+          No saved meals yet. Add a new meal and tick &quot;Save to my meals&quot;.
+        </Text>
+      );
+    }
+    return meals.map((meal) => (
+      <MealOptionCard key={meal.id} meal={meal} disabled={submitting} onAddMeal={this.handleAddMeal} />
+    ));
+  }
+
   renderListView() {
-    const { selectedCategory, savedMeals } = this.state;
+    const { selectedCategory } = this.state;
 
     return (
       <>
@@ -169,13 +153,7 @@ export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSh
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
         >
-          {savedMeals.map((meal) => (
-            <MealOptionCard
-              key={meal.id}
-              meal={meal}
-              onAddMeal={this.handleAddMeal}
-            />
-          ))}
+          {this.renderSavedMeals()}
         </ScrollView>
       </>
     );
@@ -183,7 +161,7 @@ export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSh
 
   render() {
     const { visible } = this.props;
-    const { mode, selectedCategory } = this.state;
+    const { mode, selectedCategory, submitting } = this.state;
 
     return (
       <Modal
@@ -208,6 +186,7 @@ export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSh
             ) : (
               <NewMealForm
                 selectedCategory={selectedCategory}
+                submitting={submitting}
                 onBack={this.handleBackToList}
                 onSubmit={this.handleSubmitNewMeal}
               />
@@ -281,5 +260,14 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 28,
+  },
+  stateBox: {
+    marginTop: 24,
+  },
+  stateText: {
+    fontSize: 13.5,
+    color: '#8E8E93',
+    textAlign: 'center',
+    paddingHorizontal: 12,
   },
 });

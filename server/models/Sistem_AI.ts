@@ -12,6 +12,7 @@ export interface RekomendasiResep {
   title: string;
   calories: number;
   protein: number;
+  carbs: number;
   fats: number;
   timeMinutes: number;
   mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -62,11 +63,12 @@ const SKEMA_JAWABAN = {
         {
           type: 'object',
           additionalProperties: false,
-          required: ['title', 'calories', 'protein', 'fats', 'timeMinutes', 'mealType', 'proteinTarget'],
+          required: ['title', 'calories', 'protein', 'carbs', 'fats', 'timeMinutes', 'mealType', 'proteinTarget'],
           properties: {
             title: { type: 'string', description: 'Nama menu' },
             calories: { type: 'number', description: 'Kalori per porsi (kkal)' },
             protein: { type: 'number', description: 'Protein per porsi (gram)' },
+            carbs: { type: 'number', description: 'Karbohidrat per porsi (gram)' },
             fats: { type: 'number', description: 'Lemak per porsi (gram)' },
             timeMinutes: { type: 'integer', description: 'Lama memasak (menit)' },
             mealType: { type: 'string', enum: [...MEAL_TYPES] },
@@ -176,10 +178,11 @@ public generateMenu(): Menu_Makanan {
       baris.push(
         `- Alergi: ${daftar(preferensi.allergies)}`,
         `- Jenis diet: ${daftar(preferensi.dietRestrictions)}`,
+        `- Masakan favorit: ${daftar(preferensi.foodPreferences)}`,
         `- Bahan yang tidak disukai: ${daftar(preferensi.dislikedIngredients)}`,
       );
     } else {
-      baris.push('- Preferensi (alergi/diet) belum diisi pengguna.');
+      baris.push('- Preferensi makanan (alergi/diet) belum diisi pengguna.');
     }
 
     if (kebutuhanNutrisi) {
@@ -224,9 +227,13 @@ public generateMenu(): Menu_Makanan {
       'Aturan rekomendasi berdasarkan data di atas:',
       '- WAJIB: menu tidak boleh mengandung bahan alergi pengguna maupun turunannya (mis. alergi udang -> tanpa ebi/terasi udang; alergi kacang tanah -> tanpa bumbu kacang/selai kacang).',
       '- Hindari bahan yang tidak disukai dan ikuti jenis diet pengguna.',
+      '- Jika cocok dengan permintaan, utamakan gaya masakan favorit pengguna.',
       '- Utamakan bahan yang tersedia di rumah, terutama yang paling cepat kedaluwarsa. Sebutkan bahan rumah yang dipakai di "text".',
       '- Sesuaikan kalori dan protein menu dengan target waktu makan yang diminta (jika tidak disebut, pilih yang paling sesuai).',
-      '- Jangan menanyakan alergi atau pantangan lagi karena datanya sudah tersedia.',
+      // Hanya jika pengguna sudah mengisi Food Preferences (daftar alergi kosong = tidak punya alergi)
+      preferensi
+        ? '- Jangan menanyakan alergi atau pantangan lagi karena datanya sudah tersedia.'
+        : '- Alergi pengguna belum diketahui: jika relevan, tanyakan alergi atau pantangannya, atau sarankan mengisi Food Preferences di Profile.',
     );
     return baris.join('\n');
   }
@@ -264,6 +271,7 @@ public generateMenu(): Menu_Makanan {
       typeof r.title === 'string' && r.title.trim().length > 0 && r.title.length <= 120 &&
       angka(r.calories, 0, 5000) &&
       angka(r.protein, 0, 500) &&
+      angka(r.carbs, 0, 1000) &&
       angka(r.fats, 0, 500) &&
       angka(r.timeMinutes, 1, 600) &&
       angka(r.proteinTarget, 1, 500) &&
@@ -274,6 +282,7 @@ public generateMenu(): Menu_Makanan {
       title: r.title.trim(),
       calories: Math.round(r.calories),
       protein: Math.round(r.protein),
+      carbs: Math.round(r.carbs),
       fats: Math.round(r.fats),
       timeMinutes: Math.round(r.timeMinutes),
       mealType: r.mealType,

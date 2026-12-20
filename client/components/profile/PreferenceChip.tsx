@@ -21,8 +21,8 @@ export default function PreferenceChip({ label, selected, onPress }: Props) {
 
 const styles = StyleSheet.create({
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#E8E8E8',
@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: 'Jakarta-Regular',
-    fontSize: 14,
+    fontSize: 12,
     color: '#1A1A1A',
   },
   labelSelected: {

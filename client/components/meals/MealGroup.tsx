@@ -9,10 +9,20 @@ import MealItem from './MealItem';
 interface MealGroupProps {
   title: string;
   meals: MealEntry[];
-  onMealPress?: (meal: MealEntry) => void;
+  openMealId: string | null;                        // Item yang tombol Edit & Delete-nya terbuka
+  onOpenMealChange: (id: string | null) => void;
+  onEditMeal: (meal: MealEntry) => void;
+  onDeleteMeal: (meal: MealEntry) => void;
 }
 
-export default function MealGroup({ title, meals, onMealPress }: MealGroupProps) {
+export default function MealGroup({
+  title,
+  meals,
+  openMealId,
+  onOpenMealChange,
+  onEditMeal,
+  onDeleteMeal,
+}: MealGroupProps) {
   if (meals.length === 0) return null;
 
   return (
@@ -25,7 +35,10 @@ export default function MealGroup({ title, meals, onMealPress }: MealGroupProps)
             key={meal.id}
             name={meal.name}
             calories={meal.calories}
-            onPress={onMealPress ? () => onMealPress(meal) : undefined}
+            isOpen={openMealId === meal.id}
+            onOpenChange={(open) => onOpenMealChange(open ? meal.id : null)}
+            onEdit={() => onEditMeal(meal)}
+            onDelete={() => onDeleteMeal(meal)}
           />
         ))}
       </View>

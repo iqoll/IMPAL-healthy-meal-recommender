@@ -3,6 +3,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import { loadSession, useSession } from '@/services/session';
 import {
   useFonts,
   PlusJakartaSans_400Regular,
@@ -26,14 +27,21 @@ export default function RootLayout() {
     // 'Jakarta-Black': PlusJakartaSans_900Black,
   });
 
+  // Sesi login tersimpan dibaca dulu, supaya tidak sempat tampil halaman yang salah
+  const { loaded: sessionLoaded, session } = useSession();
   useEffect(() => {
-    if (fontsLoaded) {
+    loadSession();
+  }, []);
+
+  const ready = fontsLoaded && sessionLoaded;
+  useEffect(() => {
+    if (ready) {
       SplashScreen.hideAsync();
     }
-  }, [fontsLoaded]);
+  }, [ready]);
 
-  // Tampilkan loading screen sementara font sedang dimuat di latar belakang
-  if (!fontsLoaded) {
+  // Tampilkan loading screen sementara font & sesi sedang dimuat di latar belakang
+  if (!ready) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fbfaf2' }}>
         <ActivityIndicator size="large" color="#FF6418" />
@@ -45,11 +53,20 @@ export default function RootLayout() {
     <>
       {/* Ikon status bar selalu gelap karena latar aplikasi terang (juga saat HP dalam dark mode) */}
       <StatusBar style="dark" />
+      {/* Halaman dijaga status login: saat login / logout, pengguna otomatis dipindahkan.
+          Login & register sengaja langsung di app/ (bukan grup), supaya saat belum login
+          alamat "/" otomatis diarahkan ke halaman yang ada, yaitu /login. */}
       <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        {/* Profile di luar (tabs) agar tidak muncul di bottom nav; tetap bisa dibuka lewat router.push('/profile') */}
-        <Stack.Screen name="profile" options={{ headerShown: false }} />
+        <Stack.Protected guard={!!session}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          {/* Profile di luar (tabs) agar tidak muncul di bottom nav; tetap bisa dibuka lewat router.push('/profile') */}
+          <Stack.Screen name="profile" options={{ headerShown: false }} />
+          <Stack.Screen name="feedback" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!session}>
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="register" options={{ headerShown: false }} />
+        </Stack.Protected>
       </Stack>
     </>
   );

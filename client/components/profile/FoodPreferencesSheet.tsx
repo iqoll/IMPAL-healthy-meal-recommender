@@ -1,111 +1,76 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Dimensions,
-  Modal,
-  PanResponder,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+// components/profile/FoodPreferencesSheet.tsx
+// Pop up "Food Preferences": Diets & Cuisines (chip), Disliked Ingredients & Allergens (teks, pisah koma).
+// Disimpan ke server oleh parent (app/profile.tsx -> services/FoodPreferencesService.ts).
+import { ComponentRef, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
+import { Text, TextInput } from '@/shared/AppText';
+import BottomSheet from '@/shared/BottomSheet';
+import { colors, fonts } from '@/styles/global';
 import {
   FOOD_OPTIONS,
   FoodPreferences,
   PreferenceCategory,
+  PreferenceTextField,
 } from '@/models/FoodPreferences';
-import { foodPreferencesService } from '@/services/FoodPreferencesService';
 import PreferenceChip from './PreferenceChip';
 
-const SCREEN_HEIGHT = Dimensions.get('window').height;
-const SHEET_HEIGHT = SCREEN_HEIGHT * 0.88;
-const DISMISS_DISTANCE = 120;
-const DISMISS_VELOCITY = 0.8;
-
-const SECTIONS: { key: PreferenceCategory; title: string }[] = [
+const CHIP_SECTIONS: { key: PreferenceCategory; title: string }[] = [
   { key: 'diets', title: 'Diets' },
   { key: 'cuisines', title: 'Cuisines' },
-  { key: 'ingredients', title: 'Ingredients' },
 ];
+
+const TEXT_SECTIONS: { key: PreferenceTextField; title: string; description: string; placeholder: string }[] = [
+  {
+    key: 'dislikedIngredients',
+    title: 'Disliked Ingredients',
+    description: "Any ingredients you don't enjoy? We'll leave them out of your recommendations.",
+    placeholder: 'e.g. Bitter melon, Eggplant',
+  },
+  {
+    key: 'allergens',
+    title: 'Allergens',
+    description: "Tell us what you're allergic to, and we'll exclude it from every recommendation.",
+    placeholder: 'e.g. Shrimp, Peanuts',
+  },
+];
+
+const MAX_TEXT_LENGTH = 300;
+
+type TextValues = Record<PreferenceTextField, string>;
+
+const textValuesOf = (prefs: FoodPreferences): TextValues => ({
+  dislikedIngredients: prefs.textOf('dislikedIngredients'),
+  allergens: prefs.textOf('allergens'),
+});
 
 interface Props {
   visible: boolean;
   initialValue?: FoodPreferences;
   onClose: () => void;
-  onSaved?: (prefs: FoodPreferences) => void;
+  // Simpan ke server. Throw error jika gagal -> pop up tetap terbuka.
+  onSave: (prefs: FoodPreferences) => Promise<void>;
 }
 
-export default function FoodPreferencesSheet({
-  visible,
-  initialValue,
-  onClose,
-  onSaved,
-}: Props) {
-  const insets = useSafeAreaInsets();
-  const [draft, setDraft] = useState<FoodPreferences>(
-    initialValue ?? FoodPreferences.empty()
-  );
+export default function FoodPreferencesSheet({ visible, initialValue, onClose, onSave }: Props) {
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [draft, setDraft] = useState(() => initialValue ?? FoodPreferences.empty());
+  // Teks disimpan apa adanya selama mengetik, baru dipecah per koma saat Save
+  const [texts, setTexts] = useState<TextValues>(() => textValuesOf(draft));
+  const [errors, setErrors] = useState<Partial<TextValues>>({});
   const [saving, setSaving] = useState(false);
 
-  const translateY = useRef(new Animated.Value(SHEET_HEIGHT)).current;
-
-  // Reset draft + animasi masuk setiap sheet dibuka
-  useEffect(() => {
-    if (!visible) return;
-    setDraft(initialValue ?? FoodPreferences.empty());
-    translateY.setValue(SHEET_HEIGHT);
-    Animated.spring(translateY, {
-      toValue: 0,
-      useNativeDriver: true,
-      bounciness: 0,
-      speed: 14,
-    }).start();
-  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const dismiss = useCallback(() => {
-    Animated.timing(translateY, {
-      toValue: SHEET_HEIGHT,
-      duration: 220,
-      useNativeDriver: true,
-    }).start(() => onClose());
-  }, [onClose, translateY]);
-
-  // PanResponder dibuat sekali, jadi akses dismiss lewat ref agar tidak stale
-  const dismissRef = useRef(dismiss);
-  dismissRef.current = dismiss;
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) =>
-          g.dy > 5 && Math.abs(g.dy) > Math.abs(g.dx),
-        onPanResponderMove: (_, g) => {
-          if (g.dy > 0) translateY.setValue(g.dy);
-        },
-        onPanResponderRelease: (_, g) => {
-          if (g.dy > DISMISS_DISTANCE || g.vy > DISMISS_VELOCITY) {
-            dismissRef.current();
-          } else {
-            Animated.spring(translateY, {
-              toValue: 0,
-              useNativeDriver: true,
-              bounciness: 4,
-            }).start();
-          }
-        },
-      }),
-    [translateY]
-  );
-
-  const backdropOpacity = translateY.interpolate({
-    inputRange: [0, SHEET_HEIGHT],
-    outputRange: [1, 0],
-    extrapolate: 'clamp',
-  });
+  // Setiap pop up dibuka, isi form dikembalikan ke data tersimpan
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      const initial = initialValue ?? FoodPreferences.empty();
+      setDraft(initial);
+      setTexts(textValuesOf(initial));
+      setErrors({});
+    }
+  }
 
   const handleToggle = (category: PreferenceCategory, value: string) => {
     setDraft((prev) => prev.toggle(category, value));
@@ -113,140 +78,196 @@ export default function FoodPreferencesSheet({
 
   const handleSave = async () => {
     if (saving) return;
+    const newErrors: Partial<TextValues> = {};
+    for (const { key } of TEXT_SECTIONS) {
+      const error = FoodPreferences.textError(texts[key]);
+      if (error) newErrors[key] = error;
+    }
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) return;
+
+    const result = draft
+      .withText('dislikedIngredients', texts.dislikedIngredients)
+      .withText('allergens', texts.allergens);
     setSaving(true);
     try {
-      await foodPreferencesService.save(draft);
-      onSaved?.(draft);
-      dismiss();
-    } catch (e) {
-      console.warn('Failed to save food preferences', e);
+      await onSave(result);
+      onClose();
+    } catch {
+      // Pesan error sudah ditampilkan parent; pop up tetap terbuka
     } finally {
       setSaving(false);
     }
   };
 
+  const handleClose = () => {
+    if (!saving) onClose();
+  };
+
+  // Kotak teks ada di paling bawah: gulir ke bawah agar tidak tertutup keyboard
+  const scrollToInputs = () => {
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250);
+  };
+
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={dismiss}
-    >
-      <View style={styles.root}>
-        <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} />
-        </Animated.View>
-
-        <Animated.View
-          style={[styles.sheet, { height: SHEET_HEIGHT, transform: [{ translateY }] }]}
+    // swipeArea "handle": isi bisa di-scroll, jadi swipe-tutup hanya lewat handle
+    <BottomSheet visible={visible} onClose={handleClose} heightRatio={0.88} swipeArea="handle">
+      <View style={styles.content}>
+        <Pressable
+          onPress={handleClose}
+          hitSlop={12}
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
         >
-          {/* Area header = area drag (handle + back + judul) */}
-          <View {...panResponder.panHandlers}>
-            <View style={styles.handle} />
-            <View style={styles.header}>
-              <Pressable onPress={dismiss} hitSlop={12} style={styles.backBtn}>
-                <Ionicons name="arrow-back" size={24} color="#1A1A1A" />
-              </Pressable>
-              <Text style={styles.title}>Food Preferences</Text>
-              <Text style={styles.subtitle}>
-                Please tell us about your dietary preferences, favorite cuisines,
-                and prefered food product. This will help us to improve your health.
-              </Text>
-            </View>
-          </View>
+          <Ionicons name="arrow-back" size={24} color="#1A1A1A" />
+        </Pressable>
 
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {SECTIONS.map(({ key, title }) => (
-              <View key={key} style={styles.section}>
-                <Text style={styles.sectionTitle}>{title}</Text>
-                <View style={styles.chipWrap}>
-                  {FOOD_OPTIONS[key].map((option) => (
-                    <PreferenceChip
-                      key={option}
-                      label={option}
-                      selected={draft.isSelected(key, option)}
-                      onPress={() => handleToggle(key, option)}
-                    />
-                  ))}
-                </View>
+        <Text style={styles.title}>Food Preferences</Text>
+        <Text style={styles.subtitle}>
+          Please tell us about your dietary preferences, favorite cuisines, and prefered food product.
+          This will help us to improve your health.
+        </Text>
+
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {CHIP_SECTIONS.map(({ key, title }) => (
+            <View key={key} style={styles.section}>
+              <Text style={styles.sectionTitle}>{title}</Text>
+              <View style={styles.chipWrap}>
+                {FOOD_OPTIONS[key].map((option) => (
+                  <PreferenceChip
+                    key={option}
+                    label={option}
+                    selected={draft.isSelected(key, option)}
+                    onPress={() => handleToggle(key, option)}
+                  />
+                ))}
               </View>
-            ))}
-          </ScrollView>
+            </View>
+          ))}
 
-          <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-            <Pressable
-              onPress={handleSave}
-              disabled={saving}
-              style={({ pressed }) => [
-                styles.saveBtn,
-                (pressed || saving) && { opacity: 0.85 },
-              ]}
-            >
-              <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save'}</Text>
-            </Pressable>
-          </View>
-        </Animated.View>
+          {TEXT_SECTIONS.map(({ key, title, description, placeholder }) => (
+            <View key={key} style={styles.section}>
+              <Text style={styles.sectionTitle}>{title}</Text>
+              <Text style={styles.description}>{description}</Text>
+              <TextInput
+                style={[styles.input, errors[key] && styles.inputError]}
+                value={texts[key]}
+                onChangeText={(text) => {
+                  setTexts((prev) => ({ ...prev, [key]: text }));
+                  setErrors((prev) => ({ ...prev, [key]: undefined }));
+                }}
+                onFocus={scrollToInputs}
+                placeholder={placeholder}
+                placeholderTextColor="#B0B0B5"
+                maxLength={MAX_TEXT_LENGTH}
+                autoCapitalize="words"
+                returnKeyType="done"
+                accessibilityLabel={title}
+              />
+              {errors[key] && <Text style={styles.errorText}>{errors[key]}</Text>}
+            </View>
+          ))}
+        </ScrollView>
+
+        <Pressable
+          onPress={handleSave}
+          disabled={saving}
+          style={({ pressed }) => [styles.saveBtn, (pressed || saving) && styles.saveBtnPressed]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save'}</Text>
+        </Pressable>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    overflow: 'hidden',
+  content: {
+    flex: 1,
+    marginTop: -12, // handle BottomSheet sudah memberi jarak atas
   },
-  handle: {
-    alignSelf: 'center',
-    width: 80,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#E0E0E0',
-    marginTop: 12,
+  backBtn: {
+    alignSelf: 'flex-start',
+    marginBottom: 14,
   },
-  header: { paddingHorizontal: 24, paddingTop: 28 },
-  backBtn: { alignSelf: 'flex-start', marginBottom: 12 },
   title: {
-    fontFamily: 'Jakarta-Medium',
+    fontFamily: fonts.medium,
     fontSize: 24,
     color: '#1A1A1A',
   },
   subtitle: {
-    fontFamily: 'Jakarta-Regular',
+    fontFamily: fonts.regular,
     fontSize: 12,
     lineHeight: 16,
     color: '#6B6B6B',
     marginTop: 6,
-    marginBottom: 8,
   },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 24 },
-  section: { marginTop: 16 },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingTop: 4,
+    paddingBottom: 20,
+  },
+  section: {
+    marginTop: 16,
+  },
   sectionTitle: {
-    fontFamily: 'Jakarta-Medium',
+    fontFamily: fonts.medium,
     fontSize: 20,
     color: '#1A1A1A',
+    marginBottom: 10,
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  description: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: '#9A9A9E',
+    marginTop: -6,
     marginBottom: 12,
   },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  footer: { paddingHorizontal: 24, paddingTop: 12 },
+  input: {
+    backgroundColor: '#F7F7F7',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    fontSize: 14,
+  },
+  inputError: {
+    borderWidth: 1,
+    borderColor: '#DC2626',
+  },
+  errorText: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    color: '#DC2626',
+    marginTop: 6,
+  },
   saveBtn: {
-    backgroundColor: '#FF6418',
+    backgroundColor: colors.primary,
     borderRadius: 999,
-    paddingVertical: 16,
+    paddingVertical: 15,
     alignItems: 'center',
+    marginTop: 8,
+  },
+  saveBtnPressed: {
+    opacity: 0.85,
   },
   saveText: {
-    fontFamily: 'Jakarta-Medium',
+    fontFamily: fonts.medium,
     fontSize: 16,
     color: '#FFFFFF',
   },

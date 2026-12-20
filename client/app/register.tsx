@@ -1,21 +1,21 @@
-// app/(auth)/register.tsx
+// app/register.tsx
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
-  Alert,
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Constants from 'expo-constants';
+import { getApiBaseUrl } from '@/services/api';
 import { colors } from '@/styles/global';
 import RegisterHeader from '@/components/RegisterHeader';
 import RegisterForm from '@/components/RegisterForm';
 import type { FormErrors } from '@/components/RegisterForm';
 import RegisterFooter from '@/components/RegisterFooter';
 import { validateRegisterForm } from '@/utils/validation';
+import { showError } from '@/utils/confirm';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -59,10 +59,7 @@ export default function RegisterScreen() {
 
     setIsLoading(true);
     try {
-      // Ambil IP host komputer secara otomatis dari Metro bundler jika berjalan via Expo Go / device fisik
-      const debuggerHost = Constants.expoConfig?.hostUri;
-      const hostIp = debuggerHost ? debuggerHost.split(':')[0] : '192.168.100.13';
-      const API_URL = `http://${hostIp}:5000/api/auth/register`;
+      const API_URL = `${getApiBaseUrl()}/api/auth/register`;
 
       const response = await fetch(API_URL, {
         method: 'POST',
@@ -77,22 +74,14 @@ export default function RegisterScreen() {
       const result = await response.json();
 
       if (response.ok) {
-        Alert.alert(
-          'Sukses',
-          result.message || 'Registrasi berhasil! Silakan masuk dengan akun baru Anda.',
-          [
-            {
-              text: 'OK',
-              onPress: () => router.replace('/(auth)/login'),
-            },
-          ]
-        );
+        // Langsung pindah ke Login; email sudah terisi & pesan sukses tampil di sana
+        router.replace({ pathname: '/login', params: { email: email.trim(), registered: '1' } });
       } else {
-        Alert.alert('Gagal Registrasi', result.message || 'Terjadi kesalahan saat pendaftaran');
+        showError('Gagal Registrasi', result.message || 'Terjadi kesalahan saat pendaftaran');
       }
     } catch (error) {
       console.error(error);
-      Alert.alert('Error', 'Gagal terhubung ke server. Pastikan backend aktif.');
+      showError('Error', 'Gagal terhubung ke server. Pastikan backend aktif.');
     } finally {
       setIsLoading(false);
     }
@@ -132,7 +121,7 @@ export default function RegisterScreen() {
         <RegisterFooter
           onRegisterPress={handleRegister}
           isLoading={isLoading}
-          onLoginPress={() => router.push('/(auth)/login')}
+          onLoginPress={() => router.replace('/login')} // replace: halaman tidak menumpuk saat bolak-balik
         />
       </ScrollView>
     </KeyboardAvoidingView>

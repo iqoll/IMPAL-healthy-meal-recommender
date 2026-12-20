@@ -25,6 +25,7 @@ interface PersonalDetailsSheetProps {
   details: PersonalDetails;
   onClose: () => void;
   // Dipanggil setelah validasi lolos. Taruh pemanggilan API / update state di sini.
+  // Jika gagal, lempar error: sheet tetap di mode edit agar isian tidak hilang.
   onSave?: (updated: PersonalDetails) => void | Promise<void>;
 }
 
@@ -43,7 +44,7 @@ interface FieldConfig {
 const FIELDS: FieldConfig[] = [
   { key: 'fullName', label: 'Full Name', icon: 'person-outline', display: (d) => d.fullName, autoCapitalize: 'words' },
   { key: 'email', label: 'Email Address', editLabel: 'Email', icon: 'mail-outline', display: (d) => d.email, keyboardType: 'email-address' },
-  { key: 'phoneNumber', label: 'Phone Number', icon: 'call-outline', display: (d) => d.phoneNumber, keyboardType: 'phone-pad' },
+  { key: 'phoneNumber', label: 'Phone Number', icon: 'call-outline', display: (d) => d.phoneLabel, keyboardType: 'phone-pad' },
   { key: 'caloriesGoal', label: 'Calories Goal', icon: 'fast-food-outline', display: (d) => d.caloriesGoalLabel, keyboardType: 'number-pad', suffix: 'kcal' },
   { key: 'weightKg', label: 'Weight', icon: 'barbell-outline', display: (d) => d.weightLabel, keyboardType: 'decimal-pad', suffix: 'kg' },
   { key: 'heightCm', label: 'Height', icon: 'barbell-outline', display: (d) => d.heightLabel, keyboardType: 'decimal-pad', suffix: 'cm' },
@@ -98,6 +99,8 @@ export default function PersonalDetailsSheet({
       setIsSaving(true);
       await onSave?.(result.details);
       setIsEditing(false);
+    } catch {
+      // Pesan error ditampilkan oleh pemanggil (onSave); tetap di mode edit
     } finally {
       setIsSaving(false);
     }

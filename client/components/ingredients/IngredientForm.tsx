@@ -2,6 +2,7 @@
 // Form tambah & edit bahan. `ingredient` kosong = tambah baru, terisi = edit.
 import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Keyboard,
   Pressable,
   ScrollView,
@@ -27,7 +28,7 @@ import { colors, fonts } from '@/styles/global';
 interface IngredientFormProps {
   ingredient: Ingredient | null;
   onBack: () => void;
-  onSave: (ingredient: Ingredient) => void;
+  onSave: (ingredient: Ingredient) => Promise<void>; // Melempar error jika gagal disimpan
   onDelete: (ingredient: Ingredient) => void;
 }
 
@@ -37,6 +38,7 @@ export default function IngredientForm({ ingredient, onBack, onSave, onDelete }:
   const [form, setForm] = useState<IngredientFormData>(() => ingredient?.toForm() ?? Ingredient.emptyForm());
   const [errors, setErrors] = useState<IngredientErrors>({});
   const [showCalendar, setShowCalendar] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const quantityY = useRef(0);
@@ -59,7 +61,8 @@ export default function IngredientForm({ ingredient, onBack, onSave, onDelete }:
     });
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return;
     const result = Ingredient.fromForm(form, ingredient);
     if (result.errors) {
       setErrors(result.errors);
@@ -67,7 +70,13 @@ export default function IngredientForm({ ingredient, onBack, onSave, onDelete }:
       return;
     }
     Keyboard.dismiss();
-    onSave(result.ingredient);
+    setSaving(true);
+    try {
+      await onSave(result.ingredient);
+    } catch {
+      // Pesan error ditampilkan oleh pemanggil; form tetap terbuka
+      setSaving(false);
+    }
   };
 
   const toggleCalendar = () => {
@@ -141,7 +150,7 @@ export default function IngredientForm({ ingredient, onBack, onSave, onDelete }:
 
           <View style={styles.column}>
             <Text style={[styles.label, styles.nextLabel]}>Unit</Text>
-            <View style={[styles.box, styles.units]}>
+            <View style={[styles.box, styles.units, !!errors.unit && styles.boxError]}>
               {INGREDIENT_UNITS.map((unit) => {
                 const selected = form.unit === unit;
                 return (
@@ -157,6 +166,7 @@ export default function IngredientForm({ ingredient, onBack, onSave, onDelete }:
                 );
               })}
             </View>
+            {errors.unit ? <Text style={styles.error}>{errors.unit}</Text> : null}
           </View>
         </View>
 
@@ -193,11 +203,11 @@ export default function IngredientForm({ ingredient, onBack, onSave, onDelete }:
         ) : null}
 
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.saveButton} onPress={handleSave} activeOpacity={0.8}>
-            <Text style={styles.saveText}>Save Ingredient</Text>
+          <TouchableOpacity style={styles.saveButton} onPress={handleSave} disabled={saving} activeOpacity={0.8}>
+            {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveText}>Save Ingredient</Text>}
           </TouchableOpacity>
           {ingredient ? (
-            <TouchableOpacity onPress={() => onDelete(ingredient)} hitSlop={8} activeOpacity={0.7}>
+            <TouchableOpacity onPress={() => onDelete(ingredient)} disabled={saving} hitSlop={8} activeOpacity={0.7}>
               <Text style={styles.deleteText}>Delete Ingredient</Text>
             </TouchableOpacity>
           ) : null}

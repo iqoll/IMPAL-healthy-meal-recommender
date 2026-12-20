@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { globalStyles } from '@/styles/global';
 import GreetingSection from '@/components/GreetingSection';
 import IngredientsCard from '@/components/IngredientsCard';
@@ -7,37 +8,119 @@ import IngredientsSheet from '@/components/ingredients/IngredientsSheet';
 import WeightTrackerCard from '@/components/WeightTrackerCard';
 import MyTargetCard from '@/components/MyTargetCard';
 import UpdateWeightSheet from '@/components/UpdateWeightSheet';
+import EditCaloriesSheet, { NutritionTargets } from '@/shared/EditCaloriesSheet';
 import WeightEntry from '@/models/WeightEntry';
-import Ingredient, { SAMPLE_INGREDIENTS } from '@/models/Ingredient';
+import Ingredient from '@/models/Ingredient';
+import { deleteIngredient, fetchIngredients, saveIngredient } from '@/services/ingredients';
+import { DayMeals, fetchDayMeals, saveDailyGoal, sumMeals } from '@/services/meals';
+import { fetchWeights, saveWeight, WeightData } from '@/services/weight';
+import { toDateKey } from '@/utils/date';
+import { useSession } from '@/services/session';
+import { showError } from '@/utils/confirm';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 
 export default function HomeScreen() {
   const tabBarSpace = useTabBarSpace();
+  const { session } = useSession();
 
-  // ---------- Ingredients ----------
-  // Data contoh dulu, nanti diganti dari API
-  const [ingredients, setIngredients] = useState<Ingredient[]>(SAMPLE_INGREDIENTS);
+  // ---------- My Target hari ini & berat badan ----------
+  // Dimuat ulang setiap kembali ke Home (mis. setelah mencatat makanan atau mengubah Personal Details).
+  // Jika gagal, kartu tetap tampil dengan angka kosong.
+  const [today, setToday] = useState<DayMeals | null>(null);
+  const [weights, setWeights] = useState<WeightData | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchDayMeals(new Date()).then(setToday).catch(() => {});
+      fetchWeights().then(setWeights).catch(() => {});
+    }, []),
+  );
+
+  const consumed = sumMeals(today?.entries ?? []);
+  const goal = today?.goal;
+
+  // ---------- Edit Calories & Nutrients (tap lingkaran kalori) ----------
+  const [showEditTargets, setShowEditTargets] = useState(false);
+
+  // Pop up baru dibuka setelah target dari server ada
+  const openEditTargets = async () => {
+    try {
+      if (!today) setToday(await fetchDayMeals(new Date()));
+      setShowEditTargets(true);
+    } catch (error) {
+      showError('Target kalori', error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  // Error dilempar lagi supaya pop up tetap terbuka
+  const handleSaveTargets = async (targets: NutritionTargets) => {
+    try {
+      const saved = await saveDailyGoal(targets);
+      setToday((prev) => (prev ? { ...prev, goal: saved } : prev));
+    } catch (error) {
+      showError('Gagal menyimpan', error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+  };
+
+  // ---------- Ingredients (dari server: /api/ingredients) ----------
+  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [ingredientsLoading, setIngredientsLoading] = useState(false);
+  const [ingredientsError, setIngredientsError] = useState<string | null>(null);
   const [ingredientsSheet, setIngredientsSheet] = useState({ visible: false, startWithForm: false });
 
-  // id yang sudah ada = edit, selain itu bahan baru
-  const handleSaveIngredient = (saved: Ingredient) =>
-    setIngredients((prev) =>
-      prev.some((item) => item.id === saved.id)
-        ? prev.map((item) => (item.id === saved.id ? saved : item))
-        : [saved, ...prev],
-    );
+  // Daftar dimuat ulang setiap pop up dibuka, agar selalu sama dengan database
+  const loadIngredients = useCallback(async () => {
+    setIngredientsLoading(true);
+    setIngredientsError(null);
+    try {
+      setIngredients(await fetchIngredients());
+    } catch (error) {
+      setIngredientsError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIngredientsLoading(false);
+    }
+  }, []);
 
-  const handleDeleteIngredient = (id: string) =>
-    setIngredients((prev) => prev.filter((item) => item.id !== id));
+  const openIngredients = (startWithForm: boolean) => {
+    setIngredientsSheet({ visible: true, startWithForm });
+    loadIngredients();
+  };
 
-  // ---------- Update Weight ----------
+  // Error dilempar lagi supaya form / pop up tetap terbuka
+  const handleSaveIngredient = async (ingredient: Ingredient, isNew: boolean) => {
+    try {
+      const saved = await saveIngredient(ingredient, isNew);
+      setIngredients((prev) =>
+        isNew ? [saved, ...prev] : prev.map((item) => (item.id === saved.id ? saved : item)),
+      );
+    } catch (error) {
+      showError('Gagal menyimpan', error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+  };
+
+  const handleDeleteIngredient = async (id: string) => {
+    try {
+      await deleteIngredient(id);
+      setIngredients((prev) => prev.filter((item) => item.id !== id));
+    } catch (error) {
+      showError('Gagal menghapus', error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+  };
+
+  // ---------- Update Weight (server: /api/weight) ----------
   const [showUpdateWeight, setShowUpdateWeight] = useState(false);
-  const [latestWeightKg, setLatestWeightKg] = useState(0); // nanti diisi dari API
+  const currentKg = weights?.currentKg ?? null;
 
-  // Dipanggil saat tombol Update ditekan (throw error kalau gagal -> sheet tetap terbuka)
+  // Dipanggil saat tombol Update ditekan. Error dibiarkan terlempar -> sheet tetap terbuka & menampilkan pesan.
   const handleSaveWeight = async (entry: WeightEntry) => {
-    // TODO: panggil API di sini, kirim entry.dateKey dan entry.weightKg
-    setLatestWeightKg(entry.weightKg);
+    const newCurrentKg = await saveWeight(entry);
+    setWeights((prev) => ({
+      currentKg: newCurrentKg,
+      byDate: new Map(prev?.byDate).set(entry.dateKey, entry.weightKg),
+    }));
   };
 
   return (
@@ -47,32 +130,52 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: tabBarSpace }} // Konten paling bawah tidak tertutup tab bar
         showsVerticalScrollIndicator={false}
       >
-        <GreetingSection userName='Jane Doe'/>
-        <MyTargetCard />
+        <GreetingSection userName={session?.user.nama} />
+        <MyTargetCard
+          calories={consumed.calories}
+          calorieGoal={goal?.calories ?? 0}
+          protein={{ label: 'Protein', current: consumed.protein, target: goal?.protein ?? 0 }}
+          carbs={{ label: 'Carbs', current: consumed.carbs, target: goal?.carbs ?? 0 }}
+          fats={{ label: 'Fats', current: consumed.fats, target: goal?.fats ?? 0 }}
+          onEditGoal={openEditTargets}
+        />
 
         <View style={styles.quickActionContainer}>
           <IngredientsCard
-            onPress={() => setIngredientsSheet({ visible: true, startWithForm: false })}
-            onQuickLogPress={() => setIngredientsSheet({ visible: true, startWithForm: true })}
+            onPress={() => openIngredients(false)}
+            onQuickLogPress={() => openIngredients(true)}
           />
           <WeightTrackerCard
+            weight={currentKg !== null ? currentKg.toFixed(1) : '--'}
             onPress={() => setShowUpdateWeight(true)}
           />
         </View>
       </ScrollView>
 
       {/* Pop up (Modal, jadi posisinya bebas) */}
+      {goal ? (
+        <EditCaloriesSheet
+          visible={showEditTargets}
+          initialTargets={goal}
+          onClose={() => setShowEditTargets(false)}
+          onSave={handleSaveTargets}
+        />
+      ) : null}
       <IngredientsSheet
         visible={ingredientsSheet.visible}
         startWithForm={ingredientsSheet.startWithForm}
         ingredients={ingredients}
+        loading={ingredientsLoading}
+        error={ingredientsError}
+        onRetry={loadIngredients}
         onClose={() => setIngredientsSheet((prev) => ({ ...prev, visible: false }))}
         onSave={handleSaveIngredient}
         onDelete={handleDeleteIngredient}
       />
       <UpdateWeightSheet
         visible={showUpdateWeight}
-        initialWeightKg={latestWeightKg > 0 ? latestWeightKg : 60}
+        initialWeightKg={currentKg ?? 60}
+        weightForDate={(date) => weights?.byDate.get(toDateKey(date))}
         onClose={() => setShowUpdateWeight(false)}
         onSaved={handleSaveWeight}
       />
