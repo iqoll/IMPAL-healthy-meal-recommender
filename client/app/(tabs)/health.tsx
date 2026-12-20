@@ -5,10 +5,13 @@ import { globalStyles } from '@/styles/global';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { getQuoteOfTheDay } from '@/constants/quotes';
-import { addWater, fetchHydration, Hydration } from '@/services/hydration';
-import { showError, showMessage } from '@/utils/confirm';
+import { addWater, fetchHydration, Hydration, saveHydrationTarget } from '@/services/hydration';
+import { showError } from '@/utils/confirm';
 import QuoteCard from '@/components/health/QuoteCard';
 import HydrationCard from '@/components/health/HydrationCard';
+import EditTargetSheet from '@/components/health/EditTargetSheet';
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export default function HealthScreen() {
   const tabBarSpace = useTabBarSpace();
@@ -19,7 +22,7 @@ export default function HealthScreen() {
   // ---------- Minum air hari ini (server: /api/hydration) ----------
   const [hydration, setHydration] = useState<Hydration | null>(null);
 
-  // Dimuat ulang setiap kembali ke tab ini (target ikut berubah jika berat badan diubah).
+  // Dimuat ulang setiap kembali ke tab ini (target otomatis ikut berubah jika berat badan diubah).
   // Jika gagal, kartu tampil dengan angka kosong; pesan error muncul saat mencatat minum.
   useFocusEffect(
     useCallback(() => {
@@ -34,7 +37,30 @@ export default function HealthScreen() {
       setHydration(await addWater(new Date(), ml));
     } catch (e) {
       setHydration((prev) => (prev ? { ...prev, consumedMl: prev.consumedMl - ml } : prev));
-      showError('Gagal menyimpan', e instanceof Error ? e.message : String(e));
+      showError('Gagal menyimpan', errorText(e));
+    }
+  };
+
+  // ---------- Edit Hydration Target (server: /api/hydration/target) ----------
+  const [editVisible, setEditVisible] = useState(false);
+
+  // Pop up baru dibuka setelah target dari server ada
+  const openEditTarget = async () => {
+    try {
+      if (!hydration) setHydration(await fetchHydration(new Date()));
+      setEditVisible(true);
+    } catch (e) {
+      showError('Target minum', errorText(e));
+    }
+  };
+
+  // Error dilempar lagi supaya pop up tetap terbuka
+  const handleSaveTarget = async (targetMl: number) => {
+    try {
+      setHydration(await saveHydrationTarget(new Date(), targetMl));
+    } catch (e) {
+      showError('Gagal menyimpan', errorText(e));
+      throw e;
     }
   };
 
@@ -46,29 +72,33 @@ export default function HealthScreen() {
   }, [keyboardHeight]);
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={globalStyles.container}
-      contentContainerStyle={{
-        // Konten paling bawah tidak tertutup tab bar / keyboard
-        paddingBottom: keyboardHeight > 0 ? keyboardHeight + 16 : tabBarSpace,
-      }}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      <QuoteCard quote={quote} />
+    <>
+      <ScrollView
+        ref={scrollRef}
+        style={globalStyles.container}
+        contentContainerStyle={{
+          // Konten paling bawah tidak tertutup tab bar / keyboard
+          paddingBottom: keyboardHeight > 0 ? keyboardHeight + 16 : tabBarSpace,
+        }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <QuoteCard quote={quote} />
 
-      <HydrationCard
-        consumed={hydration?.consumedMl ?? 0}
-        target={hydration?.targetMl ?? 0}
-        onAddWater={handleAddWater}
-        onEditTarget={() =>
-          showMessage(
-            'Target minum',
-            'Target dihitung otomatis: 35 ml x berat badan. Ubah berat badan di Home (Update Weight) atau Profile > Personal Details.',
-          )
-        }
+        <HydrationCard
+          consumed={hydration?.consumedMl ?? 0}
+          target={hydration?.targetMl ?? 0}
+          onAddWater={handleAddWater}
+          onEditTarget={openEditTarget}
+        />
+      </ScrollView>
+
+      <EditTargetSheet
+        visible={editVisible}
+        currentTarget={hydration?.targetMl ?? 0}
+        onClose={() => setEditVisible(false)}
+        onSave={handleSaveTarget}
       />
-    </ScrollView>
+    </>
   );
 }

@@ -17,13 +17,6 @@ export interface NutritionTargets {
   fats: number;    // gram
 }
 
-export const DEFAULT_NUTRITION_TARGETS: NutritionTargets = {
-  calories: 2400,
-  protein: 150, // 25% dari 2400 kcal
-  carbs: 270,   // 45% dari 2400 kcal
-  fats: 80,     // 30% dari 2400 kcal
-};
-
 type MacroKey = 'protein' | 'carbs' | 'fats';
 
 const KCAL_PER_GRAM: Record<MacroKey, number> = {
@@ -50,10 +43,13 @@ interface EditCaloriesSheetProps {
   visible: boolean;
   initialTargets: NutritionTargets;
   onClose: () => void;
-  onSave: (targets: NutritionTargets) => void;
+  // Simpan ke server. Jika gagal, lempar error: pop up tetap terbuka agar isian tidak hilang.
+  onSave: (targets: NutritionTargets) => Promise<void>;
 }
 
-interface EditCaloriesSheetState extends NutritionTargets {}
+interface EditCaloriesSheetState extends NutritionTargets {
+  saving: boolean;
+}
 
 export default class EditCaloriesSheet extends Component<
   EditCaloriesSheetProps,
@@ -67,6 +63,7 @@ export default class EditCaloriesSheet extends Component<
       protein: props.initialTargets.protein,
       carbs: props.initialTargets.carbs,
       fats: props.initialTargets.fats,
+      saving: false,
     };
   }
 
@@ -150,10 +147,22 @@ export default class EditCaloriesSheet extends Component<
     });
   };
 
-  handleSave = () => {
-    const { calories, protein, carbs, fats } = this.state;
-    this.props.onSave({ calories, protein, carbs, fats });
-    this.props.onClose();
+  handleSave = async () => {
+    const { calories, protein, carbs, fats, saving } = this.state;
+    if (saving) return;
+
+    this.setState({ saving: true });
+    try {
+      await this.props.onSave({ calories, protein, carbs, fats });
+      this.setState({ saving: false });
+      this.props.onClose();
+    } catch {
+      this.setState({ saving: false }); // Pesan error ditampilkan oleh pemanggil (onSave)
+    }
+  };
+
+  handleClose = () => {
+    if (!this.state.saving) this.props.onClose();
   };
 
   private getMacroPercent(grams: number, key: MacroKey): number {
@@ -221,8 +230,8 @@ export default class EditCaloriesSheet extends Component<
   }
 
   render() {
-    const { visible, onClose } = this.props;
-    const { calories, protein, carbs, fats } = this.state;
+    const { visible } = this.props;
+    const { calories, protein, carbs, fats, saving } = this.state;
 
     const canDecreaseCalories = calories > MIN_CALORIES;
     const canIncreaseCalories = calories < MAX_CALORIES;
@@ -232,10 +241,10 @@ export default class EditCaloriesSheet extends Component<
         visible={visible}
         transparent
         animationType="slide"
-        onRequestClose={onClose}
+        onRequestClose={this.handleClose}
       >
         <View style={styles.modalContainer}>
-          <Pressable style={styles.backdrop} onPress={onClose} />
+          <Pressable style={styles.backdrop} onPress={this.handleClose} />
 
           <View style={styles.sheetContainer}>
             {/* Drag Handle */}
@@ -289,11 +298,12 @@ export default class EditCaloriesSheet extends Component<
             {/* Tombol Save */}
             <View style={styles.footer}>
               <TouchableOpacity
-                style={styles.saveButton}
+                style={[styles.saveButton, saving && styles.buttonDisabled]}
                 onPress={this.handleSave}
+                disabled={saving}
                 activeOpacity={0.8}
               >
-                <Text style={styles.saveButtonText}>Save</Text>
+                <Text style={styles.saveButtonText}>{saving ? 'Saving...' : 'Save'}</Text>
               </TouchableOpacity>
             </View>
           </View>

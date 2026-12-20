@@ -8,10 +8,11 @@ import IngredientsSheet from '@/components/ingredients/IngredientsSheet';
 import WeightTrackerCard from '@/components/WeightTrackerCard';
 import MyTargetCard from '@/components/MyTargetCard';
 import UpdateWeightSheet from '@/components/UpdateWeightSheet';
+import EditCaloriesSheet, { NutritionTargets } from '@/shared/EditCaloriesSheet';
 import WeightEntry from '@/models/WeightEntry';
 import Ingredient from '@/models/Ingredient';
 import { deleteIngredient, fetchIngredients, saveIngredient } from '@/services/ingredients';
-import { DayMeals, fetchDayMeals, sumMeals } from '@/services/meals';
+import { DayMeals, fetchDayMeals, saveDailyGoal, sumMeals } from '@/services/meals';
 import { fetchWeights, saveWeight, WeightData } from '@/services/weight';
 import { toDateKey } from '@/utils/date';
 import { useSession } from '@/services/session';
@@ -37,6 +38,30 @@ export default function HomeScreen() {
 
   const consumed = sumMeals(today?.entries ?? []);
   const goal = today?.goal;
+
+  // ---------- Edit Calories & Nutrients (tap lingkaran kalori) ----------
+  const [showEditTargets, setShowEditTargets] = useState(false);
+
+  // Pop up baru dibuka setelah target dari server ada
+  const openEditTargets = async () => {
+    try {
+      if (!today) setToday(await fetchDayMeals(new Date()));
+      setShowEditTargets(true);
+    } catch (error) {
+      showError('Target kalori', error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  // Error dilempar lagi supaya pop up tetap terbuka
+  const handleSaveTargets = async (targets: NutritionTargets) => {
+    try {
+      const saved = await saveDailyGoal(targets);
+      setToday((prev) => (prev ? { ...prev, goal: saved } : prev));
+    } catch (error) {
+      showError('Gagal menyimpan', error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+  };
 
   // ---------- Ingredients (dari server: /api/ingredients) ----------
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -109,10 +134,10 @@ export default function HomeScreen() {
         <MyTargetCard
           calories={consumed.calories}
           calorieGoal={goal?.calories ?? 0}
-          calorieProgress={goal ? consumed.calories / goal.calories : 0}
           protein={{ label: 'Protein', current: consumed.protein, target: goal?.protein ?? 0 }}
           carbs={{ label: 'Carbs', current: consumed.carbs, target: goal?.carbs ?? 0 }}
           fats={{ label: 'Fats', current: consumed.fats, target: goal?.fats ?? 0 }}
+          onEditGoal={openEditTargets}
         />
 
         <View style={styles.quickActionContainer}>
@@ -128,6 +153,14 @@ export default function HomeScreen() {
       </ScrollView>
 
       {/* Pop up (Modal, jadi posisinya bebas) */}
+      {goal ? (
+        <EditCaloriesSheet
+          visible={showEditTargets}
+          initialTargets={goal}
+          onClose={() => setShowEditTargets(false)}
+          onSave={handleSaveTargets}
+        />
+      ) : null}
       <IngredientsSheet
         visible={ingredientsSheet.visible}
         startWithForm={ingredientsSheet.startWithForm}

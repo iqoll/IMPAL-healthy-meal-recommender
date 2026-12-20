@@ -114,14 +114,15 @@ router.put('/', async (req: Request, res: Response) => {
     if (d.caloriesGoal === null) {
       await conn.query('DELETE FROM kebutuhan_nutrisi WHERE id_profil = ?', [idProfil]);
     } else {
-      const target = Kebutuhan_Nutrisi.dariKalori(d.caloriesGoal);
-      await conn.query(
-        `INSERT INTO kebutuhan_nutrisi (id_profil, target_kalori, target_protein_g, target_karbo_g, target_lemak_g)
-         VALUES (?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE target_kalori = VALUES(target_kalori), target_protein_g = VALUES(target_protein_g),
-           target_karbo_g = VALUES(target_karbo_g), target_lemak_g = VALUES(target_lemak_g)`,
-        [idProfil, target.targetKalori, target.targetProtein, target.targetKarbohidrat, target.targetLemak],
+      // Makro hanya dihitung ulang jika target kalorinya berubah, supaya makro yang diatur sendiri
+      // di "Edit Calories & Nutrients" tidak hilang saat pengguna mengubah data profil yang lain
+      const [lama] = await conn.query<RowDataPacket[]>(
+        'SELECT target_kalori FROM kebutuhan_nutrisi WHERE id_profil = ?',
+        [idProfil],
       );
+      if (lama[0]?.target_kalori !== d.caloriesGoal) {
+        await Kebutuhan_Nutrisi.dariKalori(d.caloriesGoal).simpan(userId, conn);
+      }
     }
 
     await conn.commit();

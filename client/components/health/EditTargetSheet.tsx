@@ -1,6 +1,6 @@
 // components/health/EditTargetSheet.tsx
 // Bottom sheet untuk mengedit target hydration (swipe-down untuk menutup)
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -24,68 +24,71 @@ const MAX_TARGET = 10000; // ml
 const STEP = 250;         // ml
 const PRESETS = [2000, 2500, 3000, 3500];
 
-interface EditTargetSheetProps {
-  visible: boolean;
+interface EditTargetFormProps {
   currentTarget: number; // ml
   onClose: () => void;
-  onSaved: (newTarget: number) => void;
+  // Simpan ke server. Jika gagal, lempar error: sheet tetap terbuka agar isian tidak hilang.
+  onSave: (newTarget: number) => Promise<void>;
 }
 
-export default function EditTargetSheet({
-  visible,
-  currentTarget,
-  onClose,
-  onSaved,
-}: EditTargetSheetProps) {
+interface EditTargetSheetProps extends EditTargetFormProps {
+  visible: boolean;
+}
+
+// Form dipasang ulang setiap dibuka, jadi isian & animasinya selalu mulai dari target saat ini
+export default function EditTargetSheet({ visible, ...formProps }: EditTargetSheetProps) {
+  return visible ? <EditTargetForm {...formProps} /> : null;
+}
+
+function EditTargetForm({ currentTarget, onClose, onSave }: EditTargetFormProps) {
   const [value, setValue] = useState(String(currentTarget));
-  const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const [saving, setSaving] = useState(false);
+  const [translateY] = useState(() => new Animated.Value(SCREEN_HEIGHT));
 
   const parsed = parseInt(value.replace(/\D/g, ''), 10);
   const isValid = !isNaN(parsed) && parsed >= MIN_TARGET && parsed <= MAX_TARGET;
 
-  // Reset nilai & animasi masuk setiap sheet dibuka
+  // Animasi masuk
   useEffect(() => {
-    if (visible) {
-      setValue(String(currentTarget));
-      translateY.setValue(SCREEN_HEIGHT);
-      Animated.spring(translateY, {
-        toValue: 0,
-        useNativeDriver: true,
-        bounciness: 4,
-      }).start();
-    }
-  }, [visible, currentTarget, translateY]);
+    Animated.spring(translateY, {
+      toValue: 0,
+      useNativeDriver: true,
+      bounciness: 4,
+    }).start();
+  }, [translateY]);
 
-  const close = () => {
+  const slideOut = useCallback(() => {
     Keyboard.dismiss();
     Animated.timing(translateY, {
       toValue: SCREEN_HEIGHT,
       duration: 220,
       useNativeDriver: true,
     }).start(() => onClose());
+  }, [onClose, translateY]);
+
+  const close = () => {
+    if (!saving) slideOut();
   };
 
   // Swipe-down dipasang di area handle + judul saja agar tidak bentrok dengan input
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 5 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderMove: (_, g) => {
-        if (g.dy > 0) translateY.setValue(g.dy);
-      },
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > 120 || g.vy > 0.8) {
-          Keyboard.dismiss();
-          Animated.timing(translateY, {
-            toValue: SCREEN_HEIGHT,
-            duration: 200,
-            useNativeDriver: true,
-          }).start(() => onClose());
-        } else {
-          Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
-        }
-      },
-    }),
-  ).current;
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) =>
+          !saving && g.dy > 5 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderMove: (_, g) => {
+          if (g.dy > 0) translateY.setValue(g.dy);
+        },
+        onPanResponderRelease: (_, g) => {
+          if (g.dy > 120 || g.vy > 0.8) {
+            slideOut();
+          } else {
+            Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
+          }
+        },
+      }),
+    [saving, slideOut, translateY],
+  );
 
   const adjust = (delta: number) => {
     const base = isNaN(parsed) ? currentTarget : parsed;
@@ -93,25 +96,21 @@ export default function EditTargetSheet({
     setValue(String(next));
   };
 
-  const handleSave = () => {
-    if (!isValid) return;
-    Keyboard.dismiss();
-    Animated.timing(translateY, {
-      toValue: SCREEN_HEIGHT,
-      duration: 220,
-      useNativeDriver: true,
-    }).start(() => {
-      onSaved(parsed);
-      onClose();
-    });
+  const handleSave = async () => {
+    if (!isValid || saving) return;
+    setSaving(true);
+    try {
+      await onSave(parsed);
+      slideOut();
+    } catch {
+      setSaving(false); // Pesan error ditampilkan oleh pemanggil (onSave)
+    }
   };
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={close}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+    <Modal visible transparent animationType="none" onRequestClose={close}>
+      {/* 'padding' di kedua platform: Android edge-to-edge tidak otomatis menggeser isi saat keyboard muncul */}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         {/* Backdrop: tap di luar sheet untuk menutup */}
         <Pressable style={styles.backdrop} onPress={close} />
 
@@ -170,12 +169,12 @@ export default function EditTargetSheet({
           </View>
 
           <TouchableOpacity
-            style={[styles.saveBtn, !isValid && styles.saveBtnDisabled]}
+            style={[styles.saveBtn, (!isValid || saving) && styles.saveBtnDisabled]}
             onPress={handleSave}
-            disabled={!isValid}
+            disabled={!isValid || saving}
             activeOpacity={0.85}
           >
-            <Text style={styles.saveText}>Simpan Target</Text>
+            <Text style={styles.saveText}>{saving ? 'Menyimpan...' : 'Simpan Target'}</Text>
           </TouchableOpacity>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -250,6 +249,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semiBold,
     color: ORANGE,
     minWidth: 100,
+    // Di web lebar input tidak mengikuti isinya seperti di HP; 150 cukup untuk 5 digit
+    ...Platform.select({ web: { width: 150 } }),
     textAlign: 'center',
     padding: 0,
   },

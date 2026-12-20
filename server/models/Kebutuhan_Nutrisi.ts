@@ -2,6 +2,7 @@
 // Dipakai Sistem_AI pada Sequence Diagram #6 Pemberian Rekomendasi Makanan.
 
 import { RowDataPacket } from 'mysql2';
+import { PoolConnection } from 'mysql2/promise';
 import pool from '../database/connection';
 
 export type WaktuMakan = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -58,6 +59,22 @@ export class Kebutuhan_Nutrisi {
       Math.round((kalori * 0.15) / 4),
       Math.round((kalori * 0.6) / 4),
       Math.round((kalori * 0.25) / 9),
+    );
+  }
+
+  // Simpan sebagai target harian pengguna (1 baris per profil). Profil dibuat dulu jika belum ada.
+  // `db` diisi koneksi transaksi jika penyimpanan ini bagian dari transaksi lain.
+  public async simpan(userId: number, db: Pick<PoolConnection, 'query'> = pool): Promise<void> {
+    await db.query(
+      'INSERT INTO profil (id_pengguna) VALUES (?) ON DUPLICATE KEY UPDATE id_pengguna = VALUES(id_pengguna)',
+      [userId],
+    );
+    await db.query(
+      `INSERT INTO kebutuhan_nutrisi (id_profil, target_kalori, target_protein_g, target_karbo_g, target_lemak_g)
+       SELECT id_profil, ?, ?, ?, ? FROM profil WHERE id_pengguna = ?
+       ON DUPLICATE KEY UPDATE target_kalori = VALUES(target_kalori), target_protein_g = VALUES(target_protein_g),
+         target_karbo_g = VALUES(target_karbo_g), target_lemak_g = VALUES(target_lemak_g)`,
+      [this.targetKalori, this.targetProtein, this.targetKarbohidrat, this.targetLemak, userId],
     );
   }
 

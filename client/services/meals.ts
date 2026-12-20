@@ -5,6 +5,7 @@ import { apiRequest } from '@/services/api';
 import { DayStatus } from '@/types/calendar';
 import { DailyGoal, MealEdit, MealEntry, MealSource, MealType, PortionNutrition } from '@/types/meal';
 import { SavedMealOption } from '@/components/log-food/MealOptionCard';
+import { NutritionTargets } from '@/shared/EditCaloriesSheet';
 import { toDateKey, toMonthKey } from '@/utils/date';
 
 interface MealEntryJSON extends Omit<MealEntry, 'type'> {
@@ -72,6 +73,12 @@ export async function updateMealEntry(id: string, { type, portion, ...menu }: Me
 
 export async function deleteMealEntry(id: string): Promise<void> {
   await apiRequest(`/api/meals/log/${id}`, { method: 'DELETE' });
+}
+
+// Simpan target kalori & makro harian (berlaku juga untuk Calendar, Personal Details, dan rekomendasi AI)
+export async function saveDailyGoal(targets: NutritionTargets): Promise<DailyGoal> {
+  const { goal } = await apiRequest<{ goal: DailyGoal }>('/api/meals/goal', { method: 'PUT', body: targets });
+  return goal;
 }
 
 // Jumlah gizi beberapa makanan (dibulatkan agar enak dibaca)

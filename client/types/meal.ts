@@ -34,7 +34,8 @@ export interface MealEdit extends PortionNutrition {
 // Asal makanan: dicatat sendiri atau dari rekomendasi chat AI
 export type MealSource = 'manual' | 'ai';
 
-// Target gizi harian (dari Personal Details; isDefault = belum diisi, pakai 2000 kcal)
+// Target gizi harian (dari Personal Details atau pop up Edit Calories & Nutrients;
+// isDefault = belum diisi, pakai 2000 kcal)
 export interface DailyGoal {
   calories: number;
   protein: number;

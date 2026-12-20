@@ -11,11 +11,12 @@ import {
   fetchDayMeals,
   fetchSavedMeals,
   logMeal,
+  saveDailyGoal,
   sumMeals,
   updateMealEntry,
 } from '@/services/meals';
 import { addDays, toDateKey } from '@/utils/date';
-import { confirmAction, showError, showMessage } from '@/utils/confirm';
+import { confirmAction, showError } from '@/utils/confirm';
 import DateSelector from '@/components/meals/DateSelector';
 import CalorieGauge from '@/components/meals/CalorieGauge';
 import MacroSummary from '@/components/meals/MacroSummary';
@@ -25,6 +26,7 @@ import EditMealSheet from '@/components/meals/EditMealSheet';
 import LogFoodSheet from '@/components/log-food/LogFoodSheet';
 import { SavedMealOption } from '@/components/log-food/MealOptionCard';
 import { NewMealFormData } from '@/components/log-food/NewMealForm';
+import EditCaloriesSheet, { NutritionTargets } from '@/shared/EditCaloriesSheet';
 
 // Urutan & judul kelompok makanan yang ditampilkan
 const MEAL_GROUPS: { type: MealType; title: string }[] = [
@@ -79,6 +81,29 @@ export default function MealsScreen() {
     { label: 'Carbs', current: totals.carbs, target: goal?.carbs ?? 0 },
     { label: 'Fats', current: totals.fats, target: goal?.fats ?? 0 },
   ];
+
+  // ---------- Edit Calories & Nutrients (ikon pensil di target kalori) ----------
+  const [showEditTargets, setShowEditTargets] = useState(false);
+
+  // Pop up baru dibuka setelah target dari server ada
+  const openEditTargets = async () => {
+    try {
+      if (!goal) setGoal((await fetchDayMeals(selectedDate)).goal);
+      setShowEditTargets(true);
+    } catch (e) {
+      showError('Target kalori', errorText(e));
+    }
+  };
+
+  // Error dilempar lagi supaya pop up tetap terbuka
+  const handleSaveTargets = async (targets: NutritionTargets) => {
+    try {
+      setGoal(await saveDailyGoal(targets));
+    } catch (e) {
+      showError('Gagal menyimpan', errorText(e));
+      throw e;
+    }
+  };
 
   // ---------- Log Food (My meals dari server: /api/meals/saved) ----------
   const [isLogFoodVisible, setIsLogFoodVisible] = useState(false);
@@ -201,9 +226,7 @@ export default function MealsScreen() {
         <CalorieGauge
           consumed={totals.calories}
           goal={goal?.calories ?? 0}
-          onEditGoal={() =>
-            showMessage('Target kalori', 'Ubah target kalori di Profile > Personal Details > Calories Goal.')
-          }
+          onEditGoal={openEditTargets}
         />
 
         <MacroSummary macros={macros} />
@@ -243,6 +266,15 @@ export default function MealsScreen() {
         onAddSavedMeal={handleAddSavedMeal}
         onSubmitNewMeal={handleSubmitNewMeal}
       />
+
+      {goal ? (
+        <EditCaloriesSheet
+          visible={showEditTargets}
+          initialTargets={goal}
+          onClose={() => setShowEditTargets(false)}
+          onSave={handleSaveTargets}
+        />
+      ) : null}
 
       <EditMealSheet
         visible={editSheet.visible}

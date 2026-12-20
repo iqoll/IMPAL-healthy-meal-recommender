@@ -6,7 +6,9 @@
 //   POST   /api/meals/log                  -> body lihat validasiLog(), balasan { status, entry, savedMeal }
 //   PUT    /api/meals/log/:id              -> body lihat validasiEdit(), balasan { status, entry }
 //   DELETE /api/meals/log/:id              -> { status }
+//   PUT    /api/meals/goal                 -> body { calories, protein, carbs, fats }, balasan { status, goal }
 //
+// goal = target harian (tabel kebutuhan_nutrisi, sama dengan Calories Goal di Personal Details).
 // Tabel: menu_makanan (nama & gizi per porsi) + log_kalender (tanggal, waktu makan, porsi).
 
 import { Router, Request, Response } from 'express';
@@ -387,6 +389,24 @@ router.delete('/log/:id', async (req: Request, res: Response) => {
   await hapusMenuTakTerpakai(pool, userId, idMenu);
 
   return res.json({ status: 'success' });
+});
+
+// Target kalori & makro harian, dari pop up "Edit Calories & Nutrients" di Home dan Meals
+router.put('/goal', async (req: Request, res: Response) => {
+  const userId = ambilUserId(res);
+  const kalori = angka(req.body?.calories, 500, 10000); // sama dengan Personal Details (routes/profile.ts)
+  const protein = angka(req.body?.protein, 0, 2500);
+  const karbo = angka(req.body?.carbs, 0, 2500);
+  const lemak = angka(req.body?.fats, 0, 2500);
+  if (kalori === null) {
+    return res.status(400).json({ status: 'error', message: 'Target kalori harus 500–10000 kcal.' });
+  }
+  if (protein === null || karbo === null || lemak === null) {
+    return res.status(400).json({ status: 'error', message: 'Target protein, karbohidrat, dan lemak harus 0–2500 g.' });
+  }
+
+  await new Kebutuhan_Nutrisi(Math.round(kalori), bulat1(protein), bulat1(karbo), bulat1(lemak)).simpan(userId);
+  return res.json({ status: 'success', goal: await Kebutuhan_Nutrisi.targetHarian(userId) });
 });
 
 export default router;
