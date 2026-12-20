@@ -3,8 +3,11 @@ import { View, FlatList, StyleSheet, KeyboardAvoidingView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/styles/global';
-import { ChatMessage } from '@/types/chat';
+import { ChatMessage, RecipeRecommendation } from '@/types/chat';
 import { createUserMessage, sendChatMessage } from '@/services/chat';
+import { useMeals } from '@/contexts/MealsContext';
+import { startOfDay } from '@/utils/date';
+import { showError } from '@/utils/showMessage';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import ChatHeader from '@/components/chat/ChatHeader';
 import ChatInput from '@/components/chat/ChatInput';
@@ -25,9 +28,18 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const keyboardVisible = useKeyboardVisible();
+  const { hasMeal, addMeal, setSelectedDate } = useMeals();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
+  const [addedMealIds, setAddedMealIds] = useState<Record<string, string>>({}); // id resep -> id makanan
+  const [addingRecipeId, setAddingRecipeId] = useState<string | null>(null);
+
+  // Bernilai false lagi jika makanannya dihapus di halaman Meals
+  const isRecipeAdded = (recipe: RecipeRecommendation) => {
+    const mealId = addedMealIds[recipe.id];
+    return !!mealId && hasMeal(mealId);
+  };
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();
@@ -47,6 +59,29 @@ export default function ChatScreen() {
     } finally {
       setIsTyping(false);
     }
+  };
+
+  // Simpan menu rekomendasi AI ke makanan hari ini, lalu buka halaman Meals.
+  // Jika sudah pernah ditambahkan, hanya membuka halaman Meals (tidak dobel).
+  const handleAddRecipe = async (recipe: RecipeRecommendation) => {
+    if (addingRecipeId) return;
+    const today = startOfDay(new Date());
+
+    if (!isRecipeAdded(recipe)) {
+      setAddingRecipeId(recipe.id);
+      try {
+        const { title, calories, protein, carbs, fats, mealType } = recipe;
+        const meal = await addMeal(today, { name: title, calories, protein, carbs, fats, type: mealType }, 'ai');
+        setAddedMealIds((prev) => ({ ...prev, [recipe.id]: meal.id }));
+      } catch (error) {
+        showError('Failed to add meal', error);
+        return;
+      } finally {
+        setAddingRecipeId(null);
+      }
+    }
+    setSelectedDate(today);
+    router.navigate('/meals');
   };
 
   const data = isTyping ? [...messages, TYPING_MESSAGE] : messages;
@@ -75,6 +110,7 @@ export default function ChatScreen() {
         onLayout={scrollToBottom}            // Tinggi list berubah karena keyboard
         renderItem={({ item, index }) => {
           const prev = data[index - 1];
+          const { recipe } = item;
           const showDate = !prev || isDifferentDay(prev.createdAt, item.createdAt);
 
           return (
@@ -82,7 +118,9 @@ export default function ChatScreen() {
               {showDate && <DateSeparator date={item.createdAt} />}
               <MessageBubble
                 message={item}
-                onAddRecipePress={() => {}} // nanti diganti ke tambah ke Daily Meals
+                isRecipeAdded={!!recipe && isRecipeAdded(recipe)}
+                isRecipeAdding={!!recipe && addingRecipeId === recipe.id}
+                onAddRecipePress={recipe ? () => handleAddRecipe(recipe) : undefined}
                 onRecipePress={() => {}}    // nanti diganti ke halaman resep
               />
             </View>

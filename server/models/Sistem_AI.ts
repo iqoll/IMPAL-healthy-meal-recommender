@@ -12,6 +12,7 @@ export interface RekomendasiResep {
   title: string;
   calories: number;
   protein: number;
+  carbs: number;
   fats: number;
   timeMinutes: number;
   mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -62,11 +63,12 @@ const SKEMA_JAWABAN = {
         {
           type: 'object',
           additionalProperties: false,
-          required: ['title', 'calories', 'protein', 'fats', 'timeMinutes', 'mealType', 'proteinTarget'],
+          required: ['title', 'calories', 'protein', 'carbs', 'fats', 'timeMinutes', 'mealType', 'proteinTarget'],
           properties: {
             title: { type: 'string', description: 'Nama menu' },
             calories: { type: 'number', description: 'Kalori per porsi (kkal)' },
             protein: { type: 'number', description: 'Protein per porsi (gram)' },
+            carbs: { type: 'number', description: 'Karbohidrat per porsi (gram)' },
             fats: { type: 'number', description: 'Lemak per porsi (gram)' },
             timeMinutes: { type: 'integer', description: 'Lama memasak (menit)' },
             mealType: { type: 'string', enum: [...MEAL_TYPES] },
@@ -264,6 +266,7 @@ public generateMenu(): Menu_Makanan {
       typeof r.title === 'string' && r.title.trim().length > 0 && r.title.length <= 120 &&
       angka(r.calories, 0, 5000) &&
       angka(r.protein, 0, 500) &&
+      angka(r.carbs, 0, 1000) &&
       angka(r.fats, 0, 500) &&
       angka(r.timeMinutes, 1, 600) &&
       angka(r.proteinTarget, 1, 500) &&
@@ -274,6 +277,7 @@ public generateMenu(): Menu_Makanan {
       title: r.title.trim(),
       calories: Math.round(r.calories),
       protein: Math.round(r.protein),
+      carbs: Math.round(r.carbs),
       fats: Math.round(r.fats),
       timeMinutes: Math.round(r.timeMinutes),
       mealType: r.mealType,

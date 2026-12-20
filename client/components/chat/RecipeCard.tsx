@@ -6,6 +6,8 @@ import { RecipeRecommendation } from '@/types/chat';
 
 interface RecipeCardProps {
   recipe: RecipeRecommendation;
+  isAdded?: boolean;  // Sudah ada di Daily Meals
+  isAdding?: boolean; // Sedang disimpan ke server
   onAddPress?: () => void;
   onRecipePress?: () => void;
 }
@@ -25,7 +27,13 @@ function MacroStat({ label, value, color }: MacroStatProps) {
   );
 }
 
-export default function RecipeCard({ recipe, onAddPress, onRecipePress }: RecipeCardProps) {
+export default function RecipeCard({
+  recipe,
+  isAdded = false,
+  isAdding = false,
+  onAddPress,
+  onRecipePress,
+}: RecipeCardProps) {
   const proteinPercent = Math.round((recipe.protein / recipe.proteinTarget) * 100);
 
   return (
@@ -56,9 +64,16 @@ export default function RecipeCard({ recipe, onAddPress, onRecipePress }: Recipe
 
       {/* Tombol Aksi */}
       <View style={styles.actionRow}>
-        <TouchableOpacity style={styles.primaryButton} onPress={onAddPress} activeOpacity={0.8}>
-          <Ionicons name="add" size={16} color="#FFFFFF" />
-          <Text style={styles.primaryButtonText} numberOfLines={1}>Add to Daily Meals</Text>
+        <TouchableOpacity
+          style={[styles.primaryButton, isAdding && styles.primaryButtonBusy]}
+          onPress={onAddPress}
+          disabled={isAdding}
+          activeOpacity={0.8}
+        >
+          <Ionicons name={isAdded ? 'checkmark' : 'add'} size={16} color="#FFFFFF" />
+          <Text style={styles.primaryButtonText} numberOfLines={1}>
+            {isAdding ? 'Adding...' : isAdded ? 'Added to Daily Meals' : 'Add to Daily Meals'}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.secondaryButton} onPress={onRecipePress} activeOpacity={0.8}>
@@ -153,6 +168,9 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 14,
     gap: 4,
+  },
+  primaryButtonBusy: {
+    opacity: 0.6,
   },
   primaryButtonText: {
     flexShrink: 1,

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, Alert } from 'react-native';
 import { globalStyles } from '@/styles/global';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
@@ -8,8 +8,13 @@ import CalorieGauge from '@/components/meals/CalorieGauge';
 import MacroSummary from '@/components/meals/MacroSummary';
 import MealsSectionHeader from '@/components/meals/MealsSectionHeader';
 import MealGroup from '@/components/meals/MealGroup';
+import EditMealSheet from '@/components/meals/EditMealSheet';
 import LogFoodSheet from '@/components/log-food/LogFoodSheet';
-
+import MealsLoadStatus from '@/components/meals/MealsLoadStatus';
+import { useLoadMonth, useMeals } from '@/contexts/MealsContext';
+import { confirmDelete } from '@/utils/confirmDelete';
+import { addDays } from '@/utils/date';
+import { showError } from '@/utils/showMessage';
 
 // Urutan & judul kelompok makanan yang ditampilkan
 const MEAL_GROUPS: { type: MealType; title: string }[] = [
@@ -19,15 +24,8 @@ const MEAL_GROUPS: { type: MealType; title: string }[] = [
   { type: 'snack', title: 'Snack' },
 ];
 
-// Data contoh — nanti diganti dari API berdasarkan tanggal terpilih
+// Data contoh — nanti diganti dari API (tabel kebutuhan_nutrisi)
 const CALORIE_GOAL = 2400;
-
-const MOCK_MEALS: MealEntry[] = [
-  { id: '1', name: 'Egg Benedict', calories: 595, type: 'breakfast' },
-  { id: '2', name: 'Banana', calories: 40, type: 'breakfast' },
-  { id: '3', name: 'Bakso', calories: 325, type: 'lunch' },
-  { id: '4', name: 'Watermelon', calories: 95, type: 'lunch' },
-];
 
 const MOCK_MACROS: MacroNutrient[] = [
   { label: 'Protein', current: 10, target: 30 },
@@ -35,26 +33,56 @@ const MOCK_MACROS: MacroNutrient[] = [
   { label: 'Fats', current: 14, target: 16 },
 ];
 
-const shiftDays = (date: Date, days: number) => {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-};
-
 export default function MealsScreen() {
   const tabBarSpace = useTabBarSpace();
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [meals, setMeals] = useState<MealEntry[]>(MOCK_MEALS);
+  const {
+    selectedDate,
+    setSelectedDate,
+    getMeals,
+    getStatus,
+    loadMonth,
+    addMeal,
+    updateMeal,
+    deleteMeal,
+  } = useMeals();
+  useLoadMonth(selectedDate);
+  const meals = getMeals(selectedDate);
   const [isLogFoodVisible, setIsLogFoodVisible] = useState(false);
+  const [openMealId, setOpenMealId] = useState<string | null>(null); // Hanya satu item yang terbuka
+  // Makanan tetap disimpan saat sheet ditutup, agar isinya tidak hilang selama animasi tutup
+  const [editSheet, setEditSheet] = useState<{ visible: boolean; meal: MealEntry | null }>({
+    visible: false,
+    meal: null,
+  });
 
-  const consumed = useMemo(
-    () => meals.reduce((total, meal) => total + meal.calories, 0),
-    [meals],
-  );
+  const consumed = meals.reduce((total, meal) => total + meal.calories, 0);
 
-  const handleLogMeal = (newMeal: MealEntry) => {
-    setMeals((prevMeals) => [...prevMeals, newMeal]);
+  const closeEditSheet = () => setEditSheet((prev) => ({ ...prev, visible: false }));
+
+  const handleEditMeal = (meal: MealEntry) => {
+    setOpenMealId(null);
+    setEditSheet({ visible: true, meal });
   };
+
+  const handleSaveMeal = async (saved: MealEntry) => {
+    try {
+      await updateMeal(saved);
+      closeEditSheet();
+    } catch (error) {
+      showError('Failed to save meal', error); // Form tetap terbuka, isiannya tidak hilang
+    }
+  };
+
+  const handleDeleteMeal = (meal: MealEntry) =>
+    confirmDelete('Delete Meal', `Delete "${meal.name}" from your meals?`, async () => {
+      try {
+        await deleteMeal(meal.id);
+        setOpenMealId(null);
+        closeEditSheet();
+      } catch (error) {
+        showError('Failed to delete meal', error);
+      }
+    });
 
   return (
     <>
@@ -62,11 +90,12 @@ export default function MealsScreen() {
         style={globalStyles.container}
         contentContainerStyle={{ paddingBottom: tabBarSpace }} // Konten paling bawah tidak tertutup tab bar
         showsVerticalScrollIndicator={false}
+        onScrollBeginDrag={() => setOpenMealId(null)}
       >
         <DateSelector
           date={selectedDate}
-          onPrev={() => setSelectedDate((d) => shiftDays(d, -1))}
-          onNext={() => setSelectedDate((d) => shiftDays(d, 1))}
+          onPrev={() => setSelectedDate((d) => addDays(d, -1))}
+          onNext={() => setSelectedDate((d) => addDays(d, 1))}
         />
 
         <CalorieGauge
@@ -81,20 +110,40 @@ export default function MealsScreen() {
           onLogMealsPress={() => setIsLogFoodVisible(true)}
         />
 
+        <MealsLoadStatus
+          status={getStatus(selectedDate)}
+          isEmpty={meals.length === 0}
+          emptyText="No meals logged yet."
+          onRetry={() => loadMonth(selectedDate)}
+        />
+
         {MEAL_GROUPS.map((group) => (
           <MealGroup
             key={group.type}
             title={group.title}
             meals={meals.filter((meal) => meal.type === group.type)}
+            openMealId={openMealId}
+            onOpenMealChange={setOpenMealId}
+            onEditMeal={handleEditMeal}
+            onDeleteMeal={handleDeleteMeal}
           />
         ))}
       </ScrollView>
 
       <LogFoodSheet
-    visible={isLogFoodVisible}
-    onClose={() => setIsLogFoodVisible(false)}
-    onLogMeal={handleLogMeal}
-  />
+        visible={isLogFoodVisible}
+        onClose={() => setIsLogFoodVisible(false)}
+        onLogMeal={async (meal) => {
+          await addMeal(selectedDate, meal, 'manual');
+        }}
+      />
+      <EditMealSheet
+        visible={editSheet.visible}
+        meal={editSheet.meal}
+        onClose={closeEditSheet}
+        onSave={handleSaveMeal}
+        onDelete={handleDeleteMeal}
+      />
     </>
   );
 }

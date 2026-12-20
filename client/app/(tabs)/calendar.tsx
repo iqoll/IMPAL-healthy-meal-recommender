@@ -9,6 +9,8 @@ import MonthCalendar from '@/components/calendar/MonthCalendar';
 import CalendarLegend from '@/components/calendar/CalendarLegend';
 import DaySummaryCard from '@/components/calendar/DaySummaryCard';
 import MenuDetailsSheet from '@/components/calendar/MenuDetailsSheet';
+import MealsLoadStatus from '@/components/meals/MealsLoadStatus';
+import { useLoadMonth, useMeals } from '@/contexts/MealsContext';
 
 export default function CalendarScreen() {
   const tabBarSpace = useTabBarSpace();
@@ -20,7 +22,10 @@ export default function CalendarScreen() {
     date: null,
   });
 
-  const summary = getDaySummary(selectedDate);
+  const { getMeals, getStatus, loadMonth } = useMeals();
+  useLoadMonth(selectedDate);
+  const selectedMeals = getMeals(selectedDate);
+  const summary = getDaySummary(selectedDate, selectedMeals);
 
   const openMenuDetails = (date: Date) => setMenuSheet({ visible: true, date });
   const closeMenuDetails = () => setMenuSheet((prev) => ({ ...prev, visible: false }));
@@ -47,12 +52,18 @@ export default function CalendarScreen() {
         {/* Swipe kiri/kanan: pindah bulan (tanggal yang sama di bulan lain) */}
         <MonthCalendar
           selectedDate={selectedDate}
-          getStatus={(date) => getDaySummary(date).status}
+          getStatus={(date) => getDaySummary(date, getMeals(date)).status}
           onDayPress={handleDayPress}
           onMonthChange={(step) => setSelectedDate((d) => addMonths(d, step))}
         />
 
         <CalendarLegend />
+
+        <MealsLoadStatus
+          status={getStatus(selectedDate)}
+          isEmpty={selectedMeals.length === 0}
+          onRetry={() => loadMonth(selectedDate)}
+        />
 
         <DaySummaryCard
           consumed={summary.consumed}
@@ -64,7 +75,7 @@ export default function CalendarScreen() {
       {/* Pop up (Modal, jadi posisinya bebas) */}
       <MenuDetailsSheet
         visible={menuSheet.visible}
-        menu={menuSheet.date ? getDayMenu(menuSheet.date) : null}
+        menu={menuSheet.date ? getDayMenu(menuSheet.date, getMeals(menuSheet.date)) : null}
         onClose={closeMenuDetails}
       />
     </>

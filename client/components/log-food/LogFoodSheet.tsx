@@ -11,25 +11,30 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { MealEntry, MealType } from '@/types/meal';
+import { MealInput, MealType } from '@/types/meal';
+import { showError } from '@/utils/showMessage';
 import MealCategoryTabs from './MealCategoryTabs';
 import MealOptionCard, { SavedMealOption } from './MealOptionCard';
 import NewMealForm, { NewMealFormData } from './NewMealForm';
 
 const DEFAULT_MEALS: SavedMealOption[] = [
-  { id: '1', name: 'Bakso', calories: 325 },
-  { id: '2', name: 'Ayam Lalapan', calories: 325 },
-  { id: '3', name: 'Nasi Goreng', calories: 615 },
+  { id: '1', name: 'Bakso', calories: 325, protein: 20, carbs: 30, fats: 12 },
+  { id: '2', name: 'Ayam Lalapan', calories: 325, protein: 30, carbs: 8, fats: 19 },
+  { id: '3', name: 'Nasi Goreng', calories: 615, protein: 18, carbs: 80, fats: 24 },
 ];
 
 type SheetMode = 'list' | 'new';
+
+// Makro untuk sejumlah porsi, dibulatkan 1 desimal
+const scaleMacro = (gramsPerPortion: number, portion: number) =>
+  Math.round(gramsPerPortion * portion * 10) / 10;
 
 interface LogFoodSheetProps {
   visible: boolean;
   onClose: () => void;
   meals?: SavedMealOption[];
   initialCategory?: MealType;
-  onLogMeal?: (meal: MealEntry) => void;
+  onLogMeal?: (meal: MealInput) => void | Promise<void>; // Sheet tetap terbuka jika gagal (throw)
   onSaveToMyMeals?: (meal: SavedMealOption) => void;
   onSubmitNewMeal?: (data: NewMealFormData, category: MealType) => void;
 }
@@ -41,6 +46,8 @@ interface LogFoodSheetState {
 }
 
 export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSheetState> {
+  private isLogging = false; // Cegah makanan tercatat dua kali karena tombol ter-tap berulang
+
   constructor(props: LogFoodSheetProps) {
     super(props);
 
@@ -79,20 +86,24 @@ export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSh
     this.setState({ selectedCategory: category });
   };
 
-  handleAddMeal = (meal: SavedMealOption) => {
-    const { onLogMeal } = this.props;
-    const { selectedCategory } = this.state;
-
-    if (onLogMeal) {
-      onLogMeal({
-        id: `${meal.id}-${Date.now()}`,
-        name: meal.name,
-        calories: meal.calories,
-        type: selectedCategory,
-      });
+  // Simpan makanan; true jika berhasil
+  private logMeal = async (meal: MealInput): Promise<boolean> => {
+    if (this.isLogging) return false;
+    this.isLogging = true;
+    try {
+      await this.props.onLogMeal?.(meal);
+      return true;
+    } catch (error) {
+      showError('Failed to log meal', error);
+      return false;
+    } finally {
+      this.isLogging = false;
     }
+  };
 
-    this.handleClose();
+  handleAddMeal = async ({ name, calories, protein, carbs, fats }: SavedMealOption) => {
+    const type = this.state.selectedCategory;
+    if (await this.logMeal({ name, calories, protein, carbs, fats, type })) this.handleClose();
   };
 
   handleOpenNewMealForm = () => {
@@ -103,42 +114,34 @@ export default class LogFoodSheet extends Component<LogFoodSheetProps, LogFoodSh
     this.setState({ mode: 'list' });
   };
 
-  handleSubmitNewMeal = (data: NewMealFormData) => {
-    const { onLogMeal, onSaveToMyMeals, onSubmitNewMeal } = this.props;
+  handleSubmitNewMeal = async (data: NewMealFormData) => {
+    const { onSaveToMyMeals, onSubmitNewMeal } = this.props;
     const { selectedCategory } = this.state;
 
-    const timestamp = Date.now();
-    const totalCalories = Math.round(data.calories * data.portion);
+    const logged = await this.logMeal({
+      name: data.name,
+      calories: Math.round(data.calories * data.portion),
+      protein: scaleMacro(data.protein, data.portion),
+      carbs: scaleMacro(data.carbs, data.portion),
+      fats: scaleMacro(data.fats, data.portion),
+      type: selectedCategory,
+    });
+    if (!logged) return;
 
     if (data.saveToMyMeals) {
       const newSavedOption: SavedMealOption = {
-        id: `custom-${timestamp}`,
+        id: `custom-${Date.now()}`,
         name: data.name,
         calories: data.calories, // disimpan per porsi untuk "My meals"
+        protein: data.protein,
+        carbs: data.carbs,
+        fats: data.fats,
       };
-
-      this.setState((prev) => ({
-        savedMeals: [newSavedOption, ...prev.savedMeals],
-      }));
-
-      if (onSaveToMyMeals) {
-        onSaveToMyMeals(newSavedOption);
-      }
+      this.setState((prev) => ({ savedMeals: [newSavedOption, ...prev.savedMeals] }));
+      onSaveToMyMeals?.(newSavedOption);
     }
 
-    if (onSubmitNewMeal) {
-      onSubmitNewMeal(data, selectedCategory);
-    }
-
-    if (onLogMeal) {
-      onLogMeal({
-        id: `new-${timestamp}`,
-        name: data.name,
-        calories: totalCalories,
-        type: selectedCategory,
-      });
-    }
-
+    onSubmitNewMeal?.(data, selectedCategory);
     this.handleClose();
   };
 

@@ -172,6 +172,7 @@ export default class NewMealForm extends Component<NewMealFormProps, NewMealForm
               placeholder="Soto Ayam"
               placeholderTextColor="#9CA3AF"
               value={foodName}
+              maxLength={150}
               onChangeText={(text) =>
                 this.setState({ foodName: text, errorMessage: null })
               }

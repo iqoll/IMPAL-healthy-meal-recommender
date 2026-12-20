@@ -11,6 +11,14 @@ export const formatShortDate = (date: Date) =>
 // Thursday, 17 Dec 2026
 export const formatLongDate = (date: Date) => `${WEEKDAYS_LONG[date.getDay()]}, ${formatShortDate(date)}`;
 
+// 2026-12-17 (tanggal lokal, bukan UTC)
+export const toDateKey = (date: Date) =>
+  [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+
 export const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 export const startOfDay = (date: Date) =>

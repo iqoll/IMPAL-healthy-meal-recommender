@@ -2,11 +2,11 @@
 // Pop up Ingredients. Dibuka dari kartu "Log Ingredients" di Home.
 // Isinya berganti antara daftar bahan dan form tambah / edit.
 import { useEffect, useState } from 'react';
-import { Alert, Platform } from 'react-native';
 import BottomSheet from '@/shared/BottomSheet';
 import IngredientForm from '@/components/ingredients/IngredientForm';
 import IngredientList from '@/components/ingredients/IngredientList';
 import Ingredient from '@/models/Ingredient';
+import { confirmDelete } from '@/utils/confirmDelete';
 
 interface IngredientsSheetProps {
   visible: boolean;
@@ -18,19 +18,6 @@ interface IngredientsSheetProps {
 }
 
 type SheetView = { name: 'list' } | { name: 'form'; ingredient: Ingredient | null };
-
-// Alert bawaan React Native tidak tampil di web
-function confirmDelete(name: string, onConfirm: () => void) {
-  const message = `Delete "${name}" from your ingredients?`;
-  if (Platform.OS === 'web') {
-    if (window.confirm(message)) onConfirm();
-    return;
-  }
-  Alert.alert('Delete Ingredient', message, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: onConfirm },
-  ]);
-}
 
 export default function IngredientsSheet({
   visible,
@@ -49,7 +36,7 @@ export default function IngredientsSheet({
   }, [visible, startWithForm]);
 
   const handleDelete = (ingredient: Ingredient) =>
-    confirmDelete(ingredient.name, () => {
+    confirmDelete('Delete Ingredient', `Delete "${ingredient.name}" from your ingredients?`, () => {
       onDelete(ingredient.id);
       showList();
     });

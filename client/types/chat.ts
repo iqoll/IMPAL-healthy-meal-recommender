@@ -3,6 +3,7 @@ export interface RecipeRecommendation {
   title: string;
   calories: number;      // kkal
   protein: number;       // gram
+  carbs: number;         // gram
   fats: number;          // gram
   timeMinutes: number;
   mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';

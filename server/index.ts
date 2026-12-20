@@ -14,6 +14,7 @@ import './database/connection';
 // Import route modules
 import authRouter from './routes/auth';
 import chatRouter from './routes/chat';
+import mealsRouter from './routes/meals';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -48,6 +49,7 @@ app.get('/health', (_req, res) => {
 // ============================================================
 app.use('/api/auth', authRouter);
 app.use('/api/chat', chatRouter);
+app.use('/api/meals', mealsRouter);
 
 // TODO: Tambahkan route lain di sini seiring fitur berkembang
 // app.use('/api/profil',   profilRouter);
@@ -77,6 +79,7 @@ app.listen(PORT, () => {
   console.log(`📋  Health check: http://localhost:${PORT}/health`);
   console.log(`🔐  Auth API:     http://localhost:${PORT}/api/auth`);
   console.log(`💬  Chat API:     http://localhost:${PORT}/api/chat`);
+  console.log(`🍽️  Meals API:    http://localhost:${PORT}/api/meals`);
   if (!process.env.OPENROUTER_API_KEY?.trim()) {
     console.warn('⚠️   OPENROUTER_API_KEY belum diisi di server/.env, fitur chat AI belum aktif.');
   }

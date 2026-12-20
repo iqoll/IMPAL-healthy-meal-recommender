@@ -5,7 +5,10 @@ import { Ionicons } from '@expo/vector-icons';
 export interface SavedMealOption {
   id: string;
   name: string;
-  calories: number;
+  calories: number; // per porsi, begitu juga makro di bawah (gram)
+  protein: number;
+  carbs: number;
+  fats: number;
 }
 
 interface MealOptionCardProps {
