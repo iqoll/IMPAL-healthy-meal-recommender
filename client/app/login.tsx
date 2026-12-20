@@ -4,11 +4,14 @@ import {
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
-  Alert
+  View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '@/styles/global';
+import { colors, fonts } from '@/styles/global';
+import { Text } from '@/shared/AppText';
+import { showError, showMessage } from '@/utils/confirm';
 import LoginHeader from '@/components/LoginHeader';
 import LoginForm from '@/components/LoginForm';
 import LoginFooter from '@/components/LoginFooter';
@@ -18,14 +21,17 @@ import { getApiBaseUrl } from '@/services/api';
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState('');
+  // Dari halaman Register setelah berhasil daftar: email terisi & pesan sukses tampil
+  const params = useLocalSearchParams<{ email?: string; registered?: string }>();
+  const justRegistered = params.registered === '1';
+  const [email, setEmail] = useState(params.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert('Peringatan', 'Email dan password tidak boleh kosong');
+      showError('Peringatan', 'Email dan password tidak boleh kosong');
       return;
     }
 
@@ -47,11 +53,11 @@ export default function LoginScreen() {
         await setSession(result.token, result.user);
       } else {
         // Jika password salah atau email tidak ditemukan
-        Alert.alert('Gagal Login', result.message || 'Email atau password salah');
+        showError('Gagal Login', result.message || 'Email atau password salah');
       }
     } catch (error) {
       console.error(error);
-      Alert.alert('Error', 'Gagal terhubung ke server. Pastikan backend aktif.');
+      showError('Error', 'Gagal terhubung ke server. Pastikan backend aktif.');
     } finally {
       setIsLoading(false);
     }
@@ -68,8 +74,17 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <LoginHeader />
-        
+        {/* Dibungkus satu View agar jarak antar bagian (space-between) tidak berubah */}
+        <View>
+          <LoginHeader />
+          {justRegistered && (
+            <View style={styles.successBox}>
+              <Ionicons name="checkmark-circle" size={20} color="#15803D" />
+              <Text style={styles.successText}>Registrasi berhasil! Silakan masuk dengan akun baru Anda.</Text>
+            </View>
+          )}
+        </View>
+
         <LoginForm
           email={email}
           setEmail={setEmail}
@@ -77,13 +92,13 @@ export default function LoginScreen() {
           setPassword={setPassword}
           showPassword={showPassword}
           setShowPassword={setShowPassword}
-          onForgotPassword={() => Alert.alert('Info', 'Fitur lupa password belum tersedia')}
+          onForgotPassword={() => showMessage('Info', 'Fitur lupa password belum tersedia')}
         />
         
         <LoginFooter
           onLoginPress={handleLogin}
           isLoading={isLoading}
-          onSignUpPress={() => router.push('/register')}
+          onSignUpPress={() => router.replace('/register')} // replace: halaman tidak menumpuk saat bolak-balik
         />
       </ScrollView>
     </KeyboardAvoidingView>
@@ -99,5 +114,21 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 24,
     justifyContent: 'space-between',
+  },
+  successBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F0FDF4',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginTop: 16,
+  },
+  successText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    color: '#15803D',
   },
 });

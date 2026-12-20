@@ -4,7 +4,6 @@ import {
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
-  Alert,
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -16,6 +15,7 @@ import RegisterForm from '@/components/RegisterForm';
 import type { FormErrors } from '@/components/RegisterForm';
 import RegisterFooter from '@/components/RegisterFooter';
 import { validateRegisterForm } from '@/utils/validation';
+import { showError } from '@/utils/confirm';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -74,22 +74,14 @@ export default function RegisterScreen() {
       const result = await response.json();
 
       if (response.ok) {
-        Alert.alert(
-          'Sukses',
-          result.message || 'Registrasi berhasil! Silakan masuk dengan akun baru Anda.',
-          [
-            {
-              text: 'OK',
-              onPress: () => router.replace('/login'),
-            },
-          ]
-        );
+        // Langsung pindah ke Login; email sudah terisi & pesan sukses tampil di sana
+        router.replace({ pathname: '/login', params: { email: email.trim(), registered: '1' } });
       } else {
-        Alert.alert('Gagal Registrasi', result.message || 'Terjadi kesalahan saat pendaftaran');
+        showError('Gagal Registrasi', result.message || 'Terjadi kesalahan saat pendaftaran');
       }
     } catch (error) {
       console.error(error);
-      Alert.alert('Error', 'Gagal terhubung ke server. Pastikan backend aktif.');
+      showError('Error', 'Gagal terhubung ke server. Pastikan backend aktif.');
     } finally {
       setIsLoading(false);
     }
@@ -129,7 +121,7 @@ export default function RegisterScreen() {
         <RegisterFooter
           onRegisterPress={handleRegister}
           isLoading={isLoading}
-          onLoginPress={() => router.push('/login')}
+          onLoginPress={() => router.replace('/login')} // replace: halaman tidak menumpuk saat bolak-balik
         />
       </ScrollView>
     </KeyboardAvoidingView>

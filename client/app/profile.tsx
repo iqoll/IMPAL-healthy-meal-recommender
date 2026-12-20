@@ -1,5 +1,5 @@
 import React, { Component } from 'react';
-import { View, ScrollView, StyleSheet, Alert } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import UserProfile from '@/types/UserProfile';
 import PersonalDetails, { PersonalDetailsJSON } from '@/models/PersonalDetails';
@@ -12,7 +12,7 @@ import ProfileAvatar from '@/components/profile/ProfileAvatar';
 import ProfileMenuItem from '@/components/profile/ProfileMenuItem';
 import { apiRequest } from '@/services/api';
 import { clearSession, getCurrentUser, updateSessionUser, SessionUser } from '@/services/session';
-import { confirmAction, showError } from '@/utils/confirm';
+import { confirmAction, showError, showMessage } from '@/utils/confirm';
 
 interface ProfileScreenState {
   user: UserProfile;
@@ -108,7 +108,7 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
   };
 
   handleEditAvatar = () => {
-    Alert.alert('Edit Foto', 'Hubungkan dengan expo-image-picker di sini.');
+    showMessage('Edit Foto', 'Fitur ganti foto profil belum tersedia.'); // TODO: expo-image-picker
   };
 
   // Pop up baru dibuka setelah data dari server ada, supaya isian yang kosong tidak ikut tersimpan
