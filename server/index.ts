@@ -19,6 +19,7 @@ import ingredientsRouter from './routes/ingredients';
 import mealsRouter from './routes/meals';
 import weightRouter from './routes/weight';
 import hydrationRouter from './routes/hydration';
+import preferencesRouter from './routes/preferences';
 import { cekMigrasi } from './database/cekMigrasi';
 
 const app = express();
@@ -59,6 +60,7 @@ app.use('/api/ingredients', ingredientsRouter);
 app.use('/api/meals', mealsRouter);
 app.use('/api/weight', weightRouter);
 app.use('/api/hydration', hydrationRouter);
+app.use('/api/preferences', preferencesRouter);
 
 // ============================================================
 // Global error handler (tangkap error yang tidak tertangani)

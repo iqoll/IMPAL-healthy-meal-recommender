@@ -4,8 +4,9 @@ import { router } from 'expo-router';
 import UserProfile from '@/types/UserProfile';
 import PersonalDetails, { PersonalDetailsJSON } from '@/models/PersonalDetails';
 import PersonalDetailsSheet from '@/components/PersonalDetailsSheet';
-import FoodPreferences from '@/models/FoodPreferences';
+import { FoodPreferences } from '@/models/FoodPreferences';
 import FoodPreferencesSheet from '@/components/profile/FoodPreferencesSheet';
+import { fetchFoodPreferences, saveFoodPreferences } from '@/services/FoodPreferencesService';
 import ProfileHeader from '@/components/profile/ProfileHeader';
 import ProfileAvatar from '@/components/profile/ProfileAvatar';
 import ProfileMenuItem from '@/components/profile/ProfileMenuItem';
@@ -19,6 +20,7 @@ interface ProfileScreenState {
   personalDetailsLoaded: boolean;  // false sampai data dari server diterima
   showPersonalDetails: boolean;
   foodPreferences: FoodPreferences;
+  foodPreferencesLoaded: boolean;  // false sampai data dari server diterima
   showFoodPreferences: boolean;
 }
 
@@ -55,7 +57,8 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
       }),
       personalDetailsLoaded: false,
       showPersonalDetails: false,
-      foodPreferences: FoodPreferences.empty(), // TODO: dari API (ditunda, menunggu revisi Food Preferences)
+      foodPreferences: FoodPreferences.empty(),
+      foodPreferencesLoaded: false,
       showFoodPreferences: false,
     };
   }
@@ -63,6 +66,7 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
   componentDidMount() {
     this.mounted = true;
     this.loadPersonalDetails();
+    this.loadFoodPreferences();
   }
 
   componentWillUnmount() {
@@ -79,6 +83,18 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
       return true;
     } catch (error) {
       console.warn('[profile] gagal memuat', error);
+      return false;
+    }
+  };
+
+  // true jika data berhasil dimuat
+  loadFoodPreferences = async (): Promise<boolean> => {
+    try {
+      const foodPreferences = await fetchFoodPreferences();
+      if (this.mounted) this.setState({ foodPreferences, foodPreferencesLoaded: true });
+      return true;
+    } catch (error) {
+      console.warn('[profile] gagal memuat food preferences', error);
       return false;
     }
   };
@@ -123,7 +139,13 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
     }
   };
 
-  handleFoodPreferences = () => {
+  // Sama dengan Personal Details: pop up baru dibuka setelah data dari server ada,
+  // supaya pilihan yang belum dimuat tidak tertimpa kosong saat Save
+  handleFoodPreferences = async () => {
+    if (!this.state.foodPreferencesLoaded && !(await this.loadFoodPreferences())) {
+      showError('Food Preferences', 'Data belum bisa dimuat. Pastikan backend aktif, lalu coba lagi.');
+      return;
+    }
     this.setState({ showFoodPreferences: true });
   };
 
@@ -131,8 +153,15 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
     this.setState({ showFoodPreferences: false });
   };
 
-  handleSavedFoodPreferences = (updated: FoodPreferences) => {
-    this.setState({ foodPreferences: updated });
+  // Error dilempar lagi agar pop up tetap terbuka
+  handleSaveFoodPreferences = async (updated: FoodPreferences) => {
+    try {
+      const saved = await saveFoodPreferences(updated);
+      this.setState({ foodPreferences: saved });
+    } catch (error) {
+      showError('Gagal menyimpan', error instanceof Error ? error.message : String(error));
+      throw error;
+    }
   };
 
   handleToggleNotifications = (newValue: boolean) => {
@@ -225,7 +254,7 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
           visible={showFoodPreferences}
           initialValue={foodPreferences}
           onClose={this.handleCloseFoodPreferences}
-          onSaved={this.handleSavedFoodPreferences}
+          onSave={this.handleSaveFoodPreferences}
         />
       </View>
     );

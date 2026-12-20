@@ -1,6 +1,6 @@
 // components/profile/FoodPreferencesSheet.tsx
 // Pop up "Food Preferences": Diets & Cuisines (chip), Disliked Ingredients & Allergens (teks, pisah koma).
-// TODO: simpan ke server (tabel preferensi). Untuk sekarang hasil Save hanya disimpan di layar Profile.
+// Disimpan ke server oleh parent (app/profile.tsx -> services/FoodPreferencesService.ts).
 import { ComponentRef, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -48,14 +48,17 @@ interface Props {
   visible: boolean;
   initialValue?: FoodPreferences;
   onClose: () => void;
-  onSaved?: (prefs: FoodPreferences) => void;
+  // Simpan ke server. Throw error jika gagal -> pop up tetap terbuka.
+  onSave: (prefs: FoodPreferences) => Promise<void>;
 }
 
-export default function FoodPreferencesSheet({ visible, initialValue, onClose, onSaved }: Props) {
+export default function FoodPreferencesSheet({ visible, initialValue, onClose, onSave }: Props) {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [draft, setDraft] = useState(() => initialValue ?? FoodPreferences.empty());
   // Teks disimpan apa adanya selama mengetik, baru dipecah per koma saat Save
   const [texts, setTexts] = useState<TextValues>(() => textValuesOf(draft));
+  const [errors, setErrors] = useState<Partial<TextValues>>({});
+  const [saving, setSaving] = useState(false);
 
   // Setiap pop up dibuka, isi form dikembalikan ke data tersimpan
   const [wasVisible, setWasVisible] = useState(visible);
@@ -65,6 +68,7 @@ export default function FoodPreferencesSheet({ visible, initialValue, onClose, o
       const initial = initialValue ?? FoodPreferences.empty();
       setDraft(initial);
       setTexts(textValuesOf(initial));
+      setErrors({});
     }
   }
 
@@ -72,12 +76,32 @@ export default function FoodPreferencesSheet({ visible, initialValue, onClose, o
     setDraft((prev) => prev.toggle(category, value));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return;
+    const newErrors: Partial<TextValues> = {};
+    for (const { key } of TEXT_SECTIONS) {
+      const error = FoodPreferences.textError(texts[key]);
+      if (error) newErrors[key] = error;
+    }
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) return;
+
     const result = draft
       .withText('dislikedIngredients', texts.dislikedIngredients)
       .withText('allergens', texts.allergens);
-    onSaved?.(result);
-    onClose();
+    setSaving(true);
+    try {
+      await onSave(result);
+      onClose();
+    } catch {
+      // Pesan error sudah ditampilkan parent; pop up tetap terbuka
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleClose = () => {
+    if (!saving) onClose();
   };
 
   // Kotak teks ada di paling bawah: gulir ke bawah agar tidak tertutup keyboard
@@ -87,10 +111,10 @@ export default function FoodPreferencesSheet({ visible, initialValue, onClose, o
 
   return (
     // swipeArea "handle": isi bisa di-scroll, jadi swipe-tutup hanya lewat handle
-    <BottomSheet visible={visible} onClose={onClose} heightRatio={0.88} swipeArea="handle">
+    <BottomSheet visible={visible} onClose={handleClose} heightRatio={0.88} swipeArea="handle">
       <View style={styles.content}>
         <Pressable
-          onPress={onClose}
+          onPress={handleClose}
           hitSlop={12}
           style={styles.backBtn}
           accessibilityRole="button"
@@ -133,9 +157,12 @@ export default function FoodPreferencesSheet({ visible, initialValue, onClose, o
               <Text style={styles.sectionTitle}>{title}</Text>
               <Text style={styles.description}>{description}</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, errors[key] && styles.inputError]}
                 value={texts[key]}
-                onChangeText={(text) => setTexts((prev) => ({ ...prev, [key]: text }))}
+                onChangeText={(text) => {
+                  setTexts((prev) => ({ ...prev, [key]: text }));
+                  setErrors((prev) => ({ ...prev, [key]: undefined }));
+                }}
                 onFocus={scrollToInputs}
                 placeholder={placeholder}
                 placeholderTextColor="#B0B0B5"
@@ -144,16 +171,18 @@ export default function FoodPreferencesSheet({ visible, initialValue, onClose, o
                 returnKeyType="done"
                 accessibilityLabel={title}
               />
+              {errors[key] && <Text style={styles.errorText}>{errors[key]}</Text>}
             </View>
           ))}
         </ScrollView>
 
         <Pressable
           onPress={handleSave}
-          style={({ pressed }) => [styles.saveBtn, pressed && styles.saveBtnPressed]}
+          disabled={saving}
+          style={({ pressed }) => [styles.saveBtn, (pressed || saving) && styles.saveBtnPressed]}
           accessibilityRole="button"
         >
-          <Text style={styles.saveText}>Save</Text>
+          <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save'}</Text>
         </Pressable>
       </View>
     </BottomSheet>
@@ -216,6 +245,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 13,
     fontSize: 14,
+  },
+  inputError: {
+    borderWidth: 1,
+    borderColor: '#DC2626',
+  },
+  errorText: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    color: '#DC2626',
+    marginTop: 6,
   },
   saveBtn: {
     backgroundColor: colors.primary,

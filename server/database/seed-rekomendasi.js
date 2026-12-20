@@ -27,8 +27,10 @@ const KEBUTUHAN = {
   target_lemak_g: 57,
 };
 
+// Diet & masakan harus sesuai pilihan chip di Food Preferences (PILIHAN_DIET / PILIHAN_MASAKAN di models/Preferensi.ts)
 const PREFERENSI = {
-  jenis_diet: 'Tinggi protein',
+  jenis_diet: 'Low-carb',
+  masakan_favorit: 'Indonesian, Japanese',
   alergi: 'Udang, Kacang tanah',
   bahan_tidak_disukai: 'Pare, Terong',
 };
@@ -87,8 +89,8 @@ async function seed() {
     );
 
     await conn.query(
-      'INSERT INTO preferensi (id_pengguna, jenis_diet, alergi, bahan_tidak_disukai) VALUES (?, ?, ?, ?)',
-      [userId, PREFERENSI.jenis_diet, PREFERENSI.alergi, PREFERENSI.bahan_tidak_disukai]
+      'INSERT INTO preferensi (id_pengguna, jenis_diet, masakan_favorit, alergi, bahan_tidak_disukai) VALUES (?, ?, ?, ?, ?)',
+      [userId, PREFERENSI.jenis_diet, PREFERENSI.masakan_favorit, PREFERENSI.alergi, PREFERENSI.bahan_tidak_disukai]
     );
 
     for (const [namaBahan, kategori, jumlah, satuan, hari] of BAHAN) {

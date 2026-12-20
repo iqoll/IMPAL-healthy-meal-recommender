@@ -176,10 +176,11 @@ public generateMenu(): Menu_Makanan {
       baris.push(
         `- Alergi: ${daftar(preferensi.allergies)}`,
         `- Jenis diet: ${daftar(preferensi.dietRestrictions)}`,
+        `- Masakan favorit: ${daftar(preferensi.foodPreferences)}`,
         `- Bahan yang tidak disukai: ${daftar(preferensi.dislikedIngredients)}`,
       );
     } else {
-      baris.push('- Preferensi (alergi/diet) belum diisi pengguna.');
+      baris.push('- Preferensi makanan (alergi/diet) belum diisi pengguna.');
     }
 
     if (kebutuhanNutrisi) {
@@ -224,9 +225,13 @@ public generateMenu(): Menu_Makanan {
       'Aturan rekomendasi berdasarkan data di atas:',
       '- WAJIB: menu tidak boleh mengandung bahan alergi pengguna maupun turunannya (mis. alergi udang -> tanpa ebi/terasi udang; alergi kacang tanah -> tanpa bumbu kacang/selai kacang).',
       '- Hindari bahan yang tidak disukai dan ikuti jenis diet pengguna.',
+      '- Jika cocok dengan permintaan, utamakan gaya masakan favorit pengguna.',
       '- Utamakan bahan yang tersedia di rumah, terutama yang paling cepat kedaluwarsa. Sebutkan bahan rumah yang dipakai di "text".',
       '- Sesuaikan kalori dan protein menu dengan target waktu makan yang diminta (jika tidak disebut, pilih yang paling sesuai).',
-      '- Jangan menanyakan alergi atau pantangan lagi karena datanya sudah tersedia.',
+      // Hanya jika pengguna sudah mengisi Food Preferences (daftar alergi kosong = tidak punya alergi)
+      preferensi
+        ? '- Jangan menanyakan alergi atau pantangan lagi karena datanya sudah tersedia.'
+        : '- Alergi pengguna belum diketahui: jika relevan, tanyakan alergi atau pantangannya, atau sarankan mengisi Food Preferences di Profile.',
     );
     return baris.join('\n');
   }

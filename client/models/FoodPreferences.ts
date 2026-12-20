@@ -18,7 +18,21 @@ export const FOOD_OPTIONS: Record<PreferenceCategory, string[]> = {
 };
 
 export class FoodPreferences {
+  // Batas sama dengan server (routes/preferences.ts)
+  static readonly MAX_ITEMS = 20;
+  static readonly MAX_ITEM_LENGTH = 50;
+
   private constructor(private readonly data: FoodPreferencesData) {}
+
+  // Pesan error untuk isi kotak teks, null jika valid
+  static textError(text: string): string | null {
+    const items = FoodPreferences.parseList(text);
+    if (items.length > FoodPreferences.MAX_ITEMS) return `Max ${FoodPreferences.MAX_ITEMS} items.`;
+    if (items.some((item) => item.length > FoodPreferences.MAX_ITEM_LENGTH)) {
+      return `Each item max ${FoodPreferences.MAX_ITEM_LENGTH} characters. Separate items with commas.`;
+    }
+    return null;
+  }
 
   static empty(): FoodPreferences {
     return FoodPreferences.from(null);
@@ -33,9 +47,10 @@ export class FoodPreferences {
     });
   }
 
-  // "Udang, kacang tanah,, udang " -> ["Udang", "kacang tanah"] (trim, buang kosong & duplikat)
+  // "Udang, kacang tanah,, udang " -> ["Udang", "kacang tanah"] (trim, buang kosong & duplikat).
+  // Titik koma & baris baru juga dianggap pemisah (sama dengan server).
   static parseList(text: string): string[] {
-    return FoodPreferences.cleanList(text.split(','));
+    return FoodPreferences.cleanList(text.split(/[,;\n]/));
   }
 
   private static cleanList(items: string[]): string[] {

@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS `kebutuhan_nutrisi` (
 CREATE TABLE IF NOT EXISTS `preferensi` (
   `id_preferensi` int(11) NOT NULL AUTO_INCREMENT,
   `id_pengguna` int(11) NOT NULL,
-  `jenis_diet` varchar(50) DEFAULT NULL,
+  `jenis_diet` varchar(255) DEFAULT NULL,
+  `masakan_favorit` text DEFAULT NULL,
   `alergi` text DEFAULT NULL,
   `bahan_tidak_disukai` text DEFAULT NULL,
   PRIMARY KEY (`id_preferensi`),

@@ -11,6 +11,7 @@ const KOLOM_WAJIB = [
   { file: '002-tahap2.sql', tabel: 'menu_makanan', kolom: 'tersimpan' },
   { file: '002-tahap2.sql', tabel: 'log_kalender', kolom: 'porsi' },
   { file: '002-tahap2.sql', tabel: 'log_berat_badan', kolom: 'berat_kg' },
+  { file: '003-food-preferences.sql', tabel: 'preferensi', kolom: 'masakan_favorit' },
 ];
 
 export async function cekMigrasi() {
