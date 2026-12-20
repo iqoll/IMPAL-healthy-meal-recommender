@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, Alert } from 'react-native';
+import { ScrollView } from 'react-native';
 import { globalStyles } from '@/styles/global';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { MacroNutrient, MealEntry, MealType } from '@/types/meal';
@@ -9,7 +9,10 @@ import MacroSummary from '@/components/meals/MacroSummary';
 import MealsSectionHeader from '@/components/meals/MealsSectionHeader';
 import MealGroup from '@/components/meals/MealGroup';
 import LogFoodSheet from '@/components/log-food/LogFoodSheet';
-
+import EditCaloriesSheet, {
+  DEFAULT_NUTRITION_TARGETS,
+  NutritionTargets,
+} from '@/shared/EditCaloriesSheet';
 
 // Urutan & judul kelompok makanan yang ditampilkan
 const MEAL_GROUPS: { type: MealType; title: string }[] = [
@@ -20,8 +23,6 @@ const MEAL_GROUPS: { type: MealType; title: string }[] = [
 ];
 
 // Data contoh — nanti diganti dari API berdasarkan tanggal terpilih
-const CALORIE_GOAL = 2400;
-
 const MOCK_MEALS: MealEntry[] = [
   { id: '1', name: 'Egg Benedict', calories: 595, type: 'breakfast' },
   { id: '2', name: 'Banana', calories: 40, type: 'breakfast' },
@@ -29,11 +30,11 @@ const MOCK_MEALS: MealEntry[] = [
   { id: '4', name: 'Watermelon', calories: 95, type: 'lunch' },
 ];
 
-const MOCK_MACROS: MacroNutrient[] = [
-  { label: 'Protein', current: 10, target: 30 },
-  { label: 'Carbs', current: 12, target: 250 },
-  { label: 'Fats', current: 14, target: 16 },
-];
+const MOCK_MACRO_CURRENT = {
+  protein: 10,
+  carbs: 12,
+  fats: 14,
+};
 
 const shiftDays = (date: Date, days: number) => {
   const next = new Date(date);
@@ -47,13 +48,31 @@ export default function MealsScreen() {
   const [meals, setMeals] = useState<MealEntry[]>(MOCK_MEALS);
   const [isLogFoodVisible, setIsLogFoodVisible] = useState(false);
 
+  // Target kalori & makro harian
+  const [targets, setTargets] = useState<NutritionTargets>(DEFAULT_NUTRITION_TARGETS);
+  const [showEditTargets, setShowEditTargets] = useState(false);
+
   const consumed = useMemo(
     () => meals.reduce((total, meal) => total + meal.calories, 0),
     [meals],
   );
 
+  const macros: MacroNutrient[] = useMemo(
+    () => [
+      { label: 'Protein', current: MOCK_MACRO_CURRENT.protein, target: targets.protein },
+      { label: 'Carbs', current: MOCK_MACRO_CURRENT.carbs, target: targets.carbs },
+      { label: 'Fats', current: MOCK_MACRO_CURRENT.fats, target: targets.fats },
+    ],
+    [targets],
+  );
+
   const handleLogMeal = (newMeal: MealEntry) => {
     setMeals((prevMeals) => [...prevMeals, newMeal]);
+  };
+
+  const handleSaveTargets = (nextTargets: NutritionTargets) => {
+    // TODO: panggil API simpan target kalori & makro
+    setTargets(nextTargets);
   };
 
   return (
@@ -71,11 +90,11 @@ export default function MealsScreen() {
 
         <CalorieGauge
           consumed={consumed}
-          goal={CALORIE_GOAL}
-          onEditGoal={() => Alert.alert('Edit Target', 'Form edit target kalori menyusul.')}
+          goal={targets.calories}
+          onEditGoal={() => setShowEditTargets(true)}
         />
 
-        <MacroSummary macros={MOCK_MACROS} />
+        <MacroSummary macros={macros} />
 
         <MealsSectionHeader
           onLogMealsPress={() => setIsLogFoodVisible(true)}
@@ -91,10 +110,17 @@ export default function MealsScreen() {
       </ScrollView>
 
       <LogFoodSheet
-    visible={isLogFoodVisible}
-    onClose={() => setIsLogFoodVisible(false)}
-    onLogMeal={handleLogMeal}
-  />
+        visible={isLogFoodVisible}
+        onClose={() => setIsLogFoodVisible(false)}
+        onLogMeal={handleLogMeal}
+      />
+
+      <EditCaloriesSheet
+        visible={showEditTargets}
+        initialTargets={targets}
+        onClose={() => setShowEditTargets(false)}
+        onSave={handleSaveTargets}
+      />
     </>
   );
 }

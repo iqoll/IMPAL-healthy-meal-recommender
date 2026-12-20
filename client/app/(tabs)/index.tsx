@@ -7,12 +7,25 @@ import IngredientsSheet from '@/components/ingredients/IngredientsSheet';
 import WeightTrackerCard from '@/components/WeightTrackerCard';
 import MyTargetCard from '@/components/MyTargetCard';
 import UpdateWeightSheet from '@/components/UpdateWeightSheet';
+import EditCaloriesSheet, {
+  DEFAULT_NUTRITION_TARGETS,
+  NutritionTargets,
+} from '@/shared/EditCaloriesSheet';
 import WeightEntry from '@/models/WeightEntry';
 import Ingredient, { SAMPLE_INGREDIENTS } from '@/models/Ingredient';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 
 export default function HomeScreen() {
   const tabBarSpace = useTabBarSpace();
+
+  // ---------- Calories & Nutrients Target ----------
+  const [targets, setTargets] = useState<NutritionTargets>(DEFAULT_NUTRITION_TARGETS);
+  const [showEditTargets, setShowEditTargets] = useState(false);
+
+  const handleSaveTargets = (nextTargets: NutritionTargets) => {
+    // TODO: panggil API simpan target kalori & makro
+    setTargets(nextTargets);
+  };
 
   // ---------- Ingredients ----------
   // Data contoh dulu, nanti diganti dari API
@@ -48,7 +61,14 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <GreetingSection userName='Jane Doe'/>
-        <MyTargetCard />
+        <MyTargetCard
+          calories={550}
+          calorieGoal={targets.calories}
+          protein={{ label: 'Protein', current: 10, target: targets.protein }}
+          carbs={{ label: 'Carbs', current: 12, target: targets.carbs }}
+          fats={{ label: 'Fats', current: 14, target: targets.fats }}
+          onEditGoal={() => setShowEditTargets(true)}
+        />
 
         <View style={styles.quickActionContainer}>
           <IngredientsCard
@@ -62,6 +82,12 @@ export default function HomeScreen() {
       </ScrollView>
 
       {/* Pop up (Modal, jadi posisinya bebas) */}
+      <EditCaloriesSheet
+        visible={showEditTargets}
+        initialTargets={targets}
+        onClose={() => setShowEditTargets(false)}
+        onSave={handleSaveTargets}
+      />
       <IngredientsSheet
         visible={ingredientsSheet.visible}
         startWithForm={ingredientsSheet.startWithForm}
