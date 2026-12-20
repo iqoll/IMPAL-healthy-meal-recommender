@@ -164,6 +164,11 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
     }
   };
 
+  // BARU: buka halaman Send Feedback (app/feedback.tsx)
+  handleFeedback = () => {
+    router.push('/feedback');
+  };
+
   handleToggleNotifications = (newValue: boolean) => {
     const { user } = this.state;
     user.updateNotifications(newValue);
@@ -220,6 +225,15 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
               label="Food Preferences"
               type="link"
               onPress={this.handleFoodPreferences}
+            />
+
+            {/* BARU: tombol Feedback */}
+            <ProfileMenuItem
+              iconFamily="Ionicons"
+              iconName="chatbubble-ellipses-outline"
+              label="Feedback"
+              type="link"
+              onPress={this.handleFeedback}
             />
 
             <ProfileMenuItem
