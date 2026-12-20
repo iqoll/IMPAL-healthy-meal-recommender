@@ -27,12 +27,12 @@ const RADIUS = (RING_SIZE - STROKE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export default function MyTargetCard({
-  calories = 550,
-  calorieGoal = 2400,
-  calorieProgress = 0.54,
-  protein = { label: 'Protein', current: 10, target: 30, progress: 0.46 },
-  carbs = { label: 'Carbs', current: 12, target: 250, progress: 0.46 },
-  fats = { label: 'Fats', current: 14, target: 16, progress: 0.46 },
+  calories = 0,
+  calorieGoal = 0,
+  calorieProgress = 0,
+  protein = { label: 'Protein', current: 0, target: 0 },
+  carbs = { label: 'Carbs', current: 0, target: 0 },
+  fats = { label: 'Fats', current: 0, target: 0 },
 }: MyTargetCardProps) {
   const clampedCalorieProgress = Math.max(0, Math.min(1, calorieProgress));
   const strokeDashoffset = CIRCUMFERENCE * (1 - clampedCalorieProgress);

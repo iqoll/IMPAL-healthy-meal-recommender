@@ -14,6 +14,8 @@ const PORSI_WAKTU_MAKAN: Record<WaktuMakan, number> = {
   snack: 0.1,
 };
 
+export const KALORI_BAWAAN = 2000; // kcal
+
 export class Kebutuhan_Nutrisi {
   constructor(
     public targetKalori: number,
@@ -46,6 +48,31 @@ export class Kebutuhan_Nutrisi {
       Number(r.target_karbo_g) || 0,
       Number(r.target_lemak_g) || 0,
     );
+  }
+
+  // Target harian dari target kalori. Pembagian makro sama dengan Profil.hitungKebutuhanNutrisi():
+  // protein 15% (4 kcal/g), lemak 25% (9 kcal/g), karbohidrat 60% (4 kcal/g)
+  public static dariKalori(kalori: number): Kebutuhan_Nutrisi {
+    return new Kebutuhan_Nutrisi(
+      kalori,
+      Math.round((kalori * 0.15) / 4),
+      Math.round((kalori * 0.6) / 4),
+      Math.round((kalori * 0.25) / 9),
+    );
+  }
+
+  // Untuk Meals, Calendar & Home: jika pengguna belum mengisi target kalori di Personal Details,
+  // dipakai target bawaan 2000 kcal (isDefault = true)
+  public static async targetHarian(userId: number) {
+    const tersimpan = await Kebutuhan_Nutrisi.getNutrisiData(userId);
+    const nutrisi = tersimpan && tersimpan.targetKalori > 0 ? tersimpan : Kebutuhan_Nutrisi.dariKalori(KALORI_BAWAAN);
+    return {
+      calories: nutrisi.targetKalori,
+      protein: nutrisi.targetProtein,
+      carbs: nutrisi.targetKarbohidrat,
+      fats: nutrisi.targetLemak,
+      isDefault: nutrisi !== tersimpan,
+    };
   }
 
   // Target untuk satu waktu makan, mis. makan siang = 35% kebutuhan harian

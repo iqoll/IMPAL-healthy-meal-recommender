@@ -10,12 +10,13 @@ export interface SavedMealOption {
 
 interface MealOptionCardProps {
   meal: SavedMealOption;
+  disabled?: boolean; // saat sedang menyimpan, agar tidak tercatat dua kali
   onAddMeal: (meal: SavedMealOption) => void;
 }
 
 export default class MealOptionCard extends Component<MealOptionCardProps> {
   render() {
-    const { meal, onAddMeal } = this.props;
+    const { meal, disabled, onAddMeal } = this.props;
 
     return (
       <View style={styles.card}>
@@ -27,6 +28,7 @@ export default class MealOptionCard extends Component<MealOptionCardProps> {
         <TouchableOpacity
           style={styles.addButton}
           onPress={() => onAddMeal(meal)}
+          disabled={disabled}
           activeOpacity={0.6}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >

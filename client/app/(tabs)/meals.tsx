@@ -1,15 +1,27 @@
-import { useMemo, useState } from 'react';
-import { ScrollView, Alert } from 'react-native';
-import { globalStyles } from '@/styles/global';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { colors, fonts, globalStyles } from '@/styles/global';
+import { Text } from '@/shared/AppText';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
-import { MacroNutrient, MealEntry, MealType } from '@/types/meal';
+import { DailyGoal, MacroNutrient, MealEntry, MealType } from '@/types/meal';
+import {
+  deleteMealEntry,
+  fetchDayMeals,
+  fetchSavedMeals,
+  logMeal,
+  sumMeals,
+} from '@/services/meals';
+import { addDays, startOfDay, toDateKey } from '@/utils/date';
+import { confirmAction, showError, showMessage } from '@/utils/confirm';
 import DateSelector from '@/components/meals/DateSelector';
 import CalorieGauge from '@/components/meals/CalorieGauge';
 import MacroSummary from '@/components/meals/MacroSummary';
 import MealsSectionHeader from '@/components/meals/MealsSectionHeader';
 import MealGroup from '@/components/meals/MealGroup';
 import LogFoodSheet from '@/components/log-food/LogFoodSheet';
-
+import { SavedMealOption } from '@/components/log-food/MealOptionCard';
+import { NewMealFormData } from '@/components/log-food/NewMealForm';
 
 // Urutan & judul kelompok makanan yang ditampilkan
 const MEAL_GROUPS: { type: MealType; title: string }[] = [
@@ -19,42 +31,128 @@ const MEAL_GROUPS: { type: MealType; title: string }[] = [
   { type: 'snack', title: 'Snack' },
 ];
 
-// Data contoh — nanti diganti dari API berdasarkan tanggal terpilih
-const CALORIE_GOAL = 2400;
-
-const MOCK_MEALS: MealEntry[] = [
-  { id: '1', name: 'Egg Benedict', calories: 595, type: 'breakfast' },
-  { id: '2', name: 'Banana', calories: 40, type: 'breakfast' },
-  { id: '3', name: 'Bakso', calories: 325, type: 'lunch' },
-  { id: '4', name: 'Watermelon', calories: 95, type: 'lunch' },
-];
-
-const MOCK_MACROS: MacroNutrient[] = [
-  { label: 'Protein', current: 10, target: 30 },
-  { label: 'Carbs', current: 12, target: 250 },
-  { label: 'Fats', current: 14, target: 16 },
-];
-
-const shiftDays = (date: Date, days: number) => {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-};
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export default function MealsScreen() {
   const tabBarSpace = useTabBarSpace();
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [meals, setMeals] = useState<MealEntry[]>(MOCK_MEALS);
-  const [isLogFoodVisible, setIsLogFoodVisible] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
+  const dateKey = toDateKey(selectedDate);
 
-  const consumed = useMemo(
-    () => meals.reduce((total, meal) => total + meal.calories, 0),
-    [meals],
+  // ---------- Makanan tanggal terpilih (server: /api/meals/day) ----------
+  // dateKey ikut disimpan, supaya makanan tanggal lain tidak tampil saat pindah tanggal
+  const [day, setDay] = useState<{ dateKey: string; entries: MealEntry[] } | null>(null);
+  const [goal, setGoal] = useState<DailyGoal | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0); // abaikan jawaban lama jika tanggal sudah diganti lagi
+
+  const loadDay = useCallback(async (date: Date) => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await fetchDayMeals(date);
+      if (id !== requestId.current) return;
+      setDay({ dateKey: toDateKey(date), entries: result.entries });
+      setGoal(result.goal);
+    } catch (e) {
+      if (id === requestId.current) setError(errorText(e));
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }, []);
+
+  // Dimuat ulang saat tanggal berganti & setiap kembali ke tab ini (mis. setelah ubah target di Profile)
+  useFocusEffect(
+    useCallback(() => {
+      loadDay(selectedDate);
+    }, [loadDay, selectedDate]),
   );
 
-  const handleLogMeal = (newMeal: MealEntry) => {
-    setMeals((prevMeals) => [...prevMeals, newMeal]);
+  const meals = day?.dateKey === dateKey ? day.entries : [];
+  const totals = sumMeals(meals);
+  const macros: MacroNutrient[] = [
+    { label: 'Protein', current: totals.protein, target: goal?.protein ?? 0 },
+    { label: 'Carbs', current: totals.carbs, target: goal?.carbs ?? 0 },
+    { label: 'Fats', current: totals.fats, target: goal?.fats ?? 0 },
+  ];
+
+  // ---------- Log Food (My meals dari server: /api/meals/saved) ----------
+  const [isLogFoodVisible, setIsLogFoodVisible] = useState(false);
+  const [savedMeals, setSavedMeals] = useState<SavedMealOption[]>([]);
+  const [savedLoading, setSavedLoading] = useState(false);
+  const [savedError, setSavedError] = useState<string | null>(null);
+
+  const openLogFood = async () => {
+    setIsLogFoodVisible(true);
+    setSavedLoading(true);
+    setSavedError(null);
+    try {
+      setSavedMeals(await fetchSavedMeals());
+    } catch (e) {
+      setSavedError(errorText(e));
+    } finally {
+      setSavedLoading(false);
+    }
   };
+
+  const addEntry = (entry: MealEntry, forDateKey: string) =>
+    setDay((prev) =>
+      prev && prev.dateKey === forDateKey ? { ...prev, entries: [...prev.entries, entry] } : prev,
+    );
+
+  // Error dilempar lagi supaya pop up Log Food tetap terbuka
+  const handleAddSavedMeal = async (meal: SavedMealOption, type: MealType) => {
+    try {
+      const { entry } = await logMeal({ date: selectedDate, type, menuId: meal.id });
+      addEntry(entry, dateKey);
+    } catch (e) {
+      showError('Gagal menyimpan', errorText(e));
+      throw e;
+    }
+  };
+
+  const handleSubmitNewMeal = async (data: NewMealFormData, type: MealType) => {
+    try {
+      const { entry, savedMeal } = await logMeal({
+        date: selectedDate,
+        type,
+        portion: data.portion,
+        menu: { name: data.name, calories: data.calories, protein: data.protein, carbs: data.carbs, fats: data.fats },
+        saveToMyMeals: data.saveToMyMeals,
+      });
+      addEntry(entry, dateKey);
+      if (savedMeal) {
+        // Nama yang sama diganti versi terbaru (sama dengan server)
+        setSavedMeals((prev) => [
+          savedMeal,
+          ...prev.filter((m) => m.name.toLowerCase() !== savedMeal.name.toLowerCase()),
+        ]);
+      }
+    } catch (e) {
+      showError('Gagal menyimpan', errorText(e));
+      throw e;
+    }
+  };
+
+  // ---------- Hapus makanan (tap item) ----------
+  const handleMealPress = (meal: MealEntry) =>
+    confirmAction({
+      title: 'Hapus makanan?',
+      message: `Hapus "${meal.name}" dari catatan makan?`,
+      confirmText: 'Hapus',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await deleteMealEntry(meal.id);
+          setDay((prev) => (prev ? { ...prev, entries: prev.entries.filter((e) => e.id !== meal.id) } : prev));
+        } catch (e) {
+          showError('Gagal menghapus', errorText(e));
+        }
+      },
+    });
+
+  const isFirstLoad = loading && day?.dateKey !== dateKey;
 
   return (
     <>
@@ -65,36 +163,71 @@ export default function MealsScreen() {
       >
         <DateSelector
           date={selectedDate}
-          onPrev={() => setSelectedDate((d) => shiftDays(d, -1))}
-          onNext={() => setSelectedDate((d) => shiftDays(d, 1))}
+          onPrev={() => setSelectedDate((d) => addDays(d, -1))}
+          onNext={() => setSelectedDate((d) => addDays(d, 1))}
         />
 
         <CalorieGauge
-          consumed={consumed}
-          goal={CALORIE_GOAL}
-          onEditGoal={() => Alert.alert('Edit Target', 'Form edit target kalori menyusul.')}
+          consumed={totals.calories}
+          goal={goal?.calories ?? 0}
+          onEditGoal={() =>
+            showMessage('Target kalori', 'Ubah target kalori di Profile > Personal Details > Calories Goal.')
+          }
         />
 
-        <MacroSummary macros={MOCK_MACROS} />
+        <MacroSummary macros={macros} />
 
-        <MealsSectionHeader
-          onLogMealsPress={() => setIsLogFoodVisible(true)}
-        />
+        <MealsSectionHeader onLogMealsPress={openLogFood} />
 
-        {MEAL_GROUPS.map((group) => (
-          <MealGroup
-            key={group.type}
-            title={group.title}
-            meals={meals.filter((meal) => meal.type === group.type)}
-          />
-        ))}
+        {isFirstLoad ? (
+          <ActivityIndicator style={styles.state} color={colors.primary} />
+        ) : error && day?.dateKey !== dateKey ? (
+          <TouchableOpacity style={styles.state} onPress={() => loadDay(selectedDate)} activeOpacity={0.7}>
+            <Text style={styles.stateText}>{error}</Text>
+            <Text style={styles.retryText}>Try again</Text>
+          </TouchableOpacity>
+        ) : meals.length === 0 ? (
+          <Text style={[styles.state, styles.stateText]}>No meals logged for this day yet.</Text>
+        ) : (
+          MEAL_GROUPS.map((group) => (
+            <MealGroup
+              key={group.type}
+              title={group.title}
+              meals={meals.filter((meal) => meal.type === group.type)}
+              onMealPress={handleMealPress}
+            />
+          ))
+        )}
       </ScrollView>
 
       <LogFoodSheet
-    visible={isLogFoodVisible}
-    onClose={() => setIsLogFoodVisible(false)}
-    onLogMeal={handleLogMeal}
-  />
+        visible={isLogFoodVisible}
+        onClose={() => setIsLogFoodVisible(false)}
+        meals={savedMeals}
+        mealsLoading={savedLoading}
+        mealsError={savedError}
+        onAddSavedMeal={handleAddSavedMeal}
+        onSubmitNewMeal={handleSubmitNewMeal}
+      />
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  state: {
+    marginTop: 24,
+    alignItems: 'center',
+  },
+  stateText: {
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: '#8E8E93',
+    textAlign: 'center',
+  },
+  retryText: {
+    marginTop: 6,
+    fontSize: 14,
+    fontFamily: fonts.medium,
+    color: colors.primary,
+  },
+});

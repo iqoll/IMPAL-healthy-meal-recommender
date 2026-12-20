@@ -3,13 +3,19 @@
 // Semua aturan data (format tampilan, validasi, konversi form <-> model) ada di sini,
 // jadi UI cukup memanggil method-nya dan tidak perlu tahu aturan bisnisnya.
 
+// Nomor HP, target kalori, berat, dan tinggi boleh kosong (akun baru belum mengisinya)
 export interface PersonalDetailsData {
   fullName: string;
   email: string;
-  phoneNumber: string;
-  caloriesGoal: number; // kcal
-  weightKg: number;     // kg
-  heightCm: number;     // cm
+  phoneNumber: string;          // '' = belum diisi
+  caloriesGoal: number | null;  // kcal
+  weightKg: number | null;      // kg
+  heightCm: number | null;      // cm
+}
+
+// Bentuk data dari / ke backend (GET & PUT /api/profile)
+export interface PersonalDetailsJSON extends Omit<PersonalDetailsData, 'phoneNumber'> {
+  phoneNumber: string | null;
 }
 
 // Representasi data saat diedit di TextInput (semuanya string).
@@ -37,14 +43,16 @@ export default class PersonalDetails {
   get fullName(): string { return this.data.fullName; }
   get email(): string { return this.data.email; }
   get phoneNumber(): string { return this.data.phoneNumber; }
-  get caloriesGoal(): number { return this.data.caloriesGoal; }
-  get weightKg(): number { return this.data.weightKg; }
-  get heightCm(): number { return this.data.heightCm; }
+  get caloriesGoal(): number | null { return this.data.caloriesGoal; }
+  get weightKg(): number | null { return this.data.weightKg; }
+  get heightCm(): number | null { return this.data.heightCm; }
 
   // ---------- Format tampilan ----------
-  get caloriesGoalLabel(): string { return `${this.caloriesGoal} kcal`; }
-  get weightLabel(): string { return `${this.weightKg}kg`; }
-  get heightLabel(): string { return `${this.heightCm}cm`; }
+  private static readonly EMPTY_LABEL = '-';
+  get phoneLabel(): string { return this.phoneNumber || PersonalDetails.EMPTY_LABEL; }
+  get caloriesGoalLabel(): string { return this.caloriesGoal === null ? PersonalDetails.EMPTY_LABEL : `${this.caloriesGoal} kcal`; }
+  get weightLabel(): string { return this.weightKg === null ? PersonalDetails.EMPTY_LABEL : `${this.weightKg}kg`; }
+  get heightLabel(): string { return this.heightCm === null ? PersonalDetails.EMPTY_LABEL : `${this.heightCm}cm`; }
 
   // ---------- Immutable update ----------
   with(changes: Partial<PersonalDetailsData>): PersonalDetails {
@@ -57,18 +65,18 @@ export default class PersonalDetails {
       fullName: this.fullName,
       email: this.email,
       phoneNumber: this.phoneNumber,
-      caloriesGoal: String(this.caloriesGoal),
-      weightKg: String(this.weightKg),
-      heightCm: String(this.heightCm),
+      caloriesGoal: this.caloriesGoal === null ? '' : String(this.caloriesGoal),
+      weightKg: this.weightKg === null ? '' : String(this.weightKg),
+      heightCm: this.heightCm === null ? '' : String(this.heightCm),
     };
   }
 
-  toJSON(): PersonalDetailsData {
-    return { ...this.data };
+  toJSON(): PersonalDetailsJSON {
+    return { ...this.data, phoneNumber: this.phoneNumber || null };
   }
 
-  static fromJSON(json: PersonalDetailsData): PersonalDetails {
-    return new PersonalDetails(json);
+  static fromJSON(json: PersonalDetailsJSON): PersonalDetails {
+    return new PersonalDetails({ ...json, phoneNumber: json.phoneNumber ?? '' });
   }
 
   // Validasi form lalu bangun objek PersonalDetails baru kalau valid.
@@ -84,10 +92,11 @@ export default class PersonalDetails {
 
     if (!fullName) errors.fullName = 'Full name is required';
     if (!PersonalDetails.EMAIL_REGEX.test(email)) errors.email = 'Invalid email address';
-    if (!PersonalDetails.PHONE_REGEX.test(phoneNumber)) errors.phoneNumber = 'Invalid phone number';
-    if (!PersonalDetails.inRange(caloriesGoal, 500, 10000)) errors.caloriesGoal = 'Must be 500–10000 kcal';
-    if (!PersonalDetails.inRange(weightKg, 20, 300)) errors.weightKg = 'Must be 20–300 kg';
-    if (!PersonalDetails.inRange(heightCm, 50, 250)) errors.heightCm = 'Must be 50–250 cm';
+    // Kolom selain nama & email boleh dikosongkan
+    if (phoneNumber && !PersonalDetails.PHONE_REGEX.test(phoneNumber)) errors.phoneNumber = 'Invalid phone number';
+    if (!PersonalDetails.emptyOrInRange(caloriesGoal, 500, 10000)) errors.caloriesGoal = 'Must be 500–10000 kcal';
+    if (!PersonalDetails.emptyOrInRange(weightKg, 20, 300)) errors.weightKg = 'Must be 20–300 kg';
+    if (!PersonalDetails.emptyOrInRange(heightCm, 50, 250)) errors.heightCm = 'Must be 50–250 cm';
 
     if (Object.keys(errors).length > 0) {
       return { details: null, errors };
@@ -98,7 +107,7 @@ export default class PersonalDetails {
         fullName,
         email,
         phoneNumber,
-        caloriesGoal: Math.round(caloriesGoal),
+        caloriesGoal: caloriesGoal === null ? null : Math.round(caloriesGoal),
         weightKg,
         heightCm,
       }),
@@ -107,12 +116,13 @@ export default class PersonalDetails {
   }
 
   // ---------- Helper privat ----------
-  private static parseNumber(text: string): number {
+  // '' -> null (kosong), teks bukan angka -> NaN (tidak valid)
+  private static parseNumber(text: string): number | null {
     const cleaned = text.trim().replace(',', '.');
-    return cleaned === '' ? NaN : Number(cleaned);
+    return cleaned === '' ? null : Number(cleaned);
   }
 
-  private static inRange(value: number, min: number, max: number): boolean {
-    return Number.isFinite(value) && value >= min && value <= max;
+  private static emptyOrInRange(value: number | null, min: number, max: number): boolean {
+    return value === null || (Number.isFinite(value) && value >= min && value <= max);
   }
 }

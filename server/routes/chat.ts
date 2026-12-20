@@ -12,6 +12,7 @@ import { RowDataPacket } from 'mysql2';
 import pool from '../database/connection';
 import { Sistem_AI, PesanRiwayat } from '../models/Sistem_AI';
 import { OpenRouterError } from '../services/openrouter';
+import { jwtSecret } from '../middleware/auth';
 
 const router = Router();
 
@@ -52,9 +53,8 @@ class TokenTidakValidError extends Error {}
 async function tentukanUserId(req: Request): Promise<number | null> {
   const header = req.headers.authorization;
   if (header?.startsWith('Bearer ')) {
-    const jwtSecret = process.env.JWT_SECRET || 'fallback_secret_ganti_ini'; // sama dengan routes/auth.ts
     try {
-      const payload = jwt.verify(header.slice(7).trim(), jwtSecret) as { id?: unknown };
+      const payload = jwt.verify(header.slice(7).trim(), jwtSecret()) as { id?: unknown };
       const id = Number(payload?.id);
       if (Number.isInteger(id) && id > 0) return id;
     } catch {

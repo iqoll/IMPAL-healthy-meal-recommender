@@ -3,13 +3,6 @@ import { MealType } from '@/types/meal';
 
 export type DayStatus = 'goal_met' | 'partial' | 'not_logged';
 
-export interface DaySummary {
-  date: Date;
-  status: DayStatus;
-  consumed: number; // Kcal
-  goal: number;     // Kcal
-}
-
 // Satu menu yang dimakan (untuk popup Menu Details)
 export interface MenuItem {
   id: string;

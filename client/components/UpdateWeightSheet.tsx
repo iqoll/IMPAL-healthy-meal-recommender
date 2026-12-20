@@ -1,6 +1,5 @@
 import React, { Component } from 'react';
 import {
-  Alert,
   Animated,
   Dimensions,
   Modal,
@@ -18,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text as AppText } from '@/shared/AppText';
 import WeightEntry from '@/models/WeightEntry';
 import WeekRange from '@/models/WeekRange';
+import { showError } from '@/utils/confirm';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -45,6 +45,8 @@ const DISMISS_VELOCITY = 0.8;
 interface UpdateWeightSheetProps {
   visible: boolean;
   initialWeightKg: number;
+  /** Berat yang sudah tercatat di tanggal itu (jika ada), ditampilkan saat tanggal dipilih. */
+  weightForDate?: (date: Date) => number | undefined;
   /** Dipanggil setelah sheet selesai animasi tutup (parent set visible=false). */
   onClose: () => void;
   /** Dipanggil saat tombol Update ditekan. Throw error kalau gagal -> sheet tetap terbuka. */
@@ -123,10 +125,11 @@ export default class UpdateWeightSheet extends Component<
       ? today
       : shown[shown.length - 1];
 
+    const recorded = this.props?.weightForDate?.(selectedDate);
     return {
       week,
       selectedDate,
-      weightKg: WeightEntry.normalize(this.props?.initialWeightKg ?? 60),
+      weightKg: WeightEntry.normalize(recorded ?? this.props?.initialWeightKg ?? 60),
       saving: false,
     };
   }
@@ -158,7 +161,8 @@ export default class UpdateWeightSheet extends Component<
 
   private handlePrevWeek = () => {
     const week = this.state.week.previous();
-    this.setState({ week, selectedDate: week.days[0] });
+    this.setState({ week });
+    this.handleSelectDate(week.days[0]);
   };
 
   private handleNextWeek = () => {
@@ -166,20 +170,31 @@ export default class UpdateWeightSheet extends Component<
     if (!week.hasNext) return;
     const next = week.next();
     const firstSelectable = next.days.find((d) => !WeekRange.isFuture(d)) ?? next.days[0];
-    this.setState({ week: next, selectedDate: firstSelectable });
+    this.setState({ week: next });
+    this.handleSelectDate(firstSelectable);
   };
 
   private handleSelectDate = (date: Date) => {
     if (WeekRange.isFuture(date)) return;
-    this.setState({ selectedDate: date });
+    const recorded = this.props.weightForDate?.(date);
+    if (recorded === undefined) {
+      this.setState({ selectedDate: date });
+      return;
+    }
+    // Tanggal ini sudah punya catatan: tampilkan beratnya
+    this.setState({ selectedDate: date, weightKg: WeightEntry.normalize(recorded) }, () =>
+      this.scrollRulerToWeight(true),
+    );
   };
 
-  private handleRulerLayout = () => {
+  private scrollRulerToWeight(animated: boolean) {
     const index = Math.round(
       (this.state.weightKg - WeightEntry.MIN_KG) / WeightEntry.STEP_KG,
     );
-    this.rulerRef.current?.scrollTo({ x: index * TICK_WIDTH, animated: false });
-  };
+    this.rulerRef.current?.scrollTo({ x: index * TICK_WIDTH, animated });
+  }
+
+  private handleRulerLayout = () => this.scrollRulerToWeight(false);
 
   private handleRulerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const index = Math.round(e.nativeEvent.contentOffset.x / TICK_WIDTH);
@@ -198,9 +213,12 @@ export default class UpdateWeightSheet extends Component<
     try {
       await this.props.onSaved(entry);
       this.setState({ saving: false }, this.animateClose);
-    } catch {
+    } catch (error) {
       this.setState({ saving: false });
-      Alert.alert('Gagal menyimpan', 'Berat badan belum tersimpan. Coba lagi ya.');
+      showError(
+        'Gagal menyimpan',
+        error instanceof Error ? error.message : 'Berat badan belum tersimpan. Coba lagi ya.',
+      );
     }
   };
 

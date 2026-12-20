@@ -14,6 +14,12 @@ import './database/connection';
 // Import route modules
 import authRouter from './routes/auth';
 import chatRouter from './routes/chat';
+import profileRouter from './routes/profile';
+import ingredientsRouter from './routes/ingredients';
+import mealsRouter from './routes/meals';
+import weightRouter from './routes/weight';
+import hydrationRouter from './routes/hydration';
+import { cekMigrasi } from './database/cekMigrasi';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -48,11 +54,11 @@ app.get('/health', (_req, res) => {
 // ============================================================
 app.use('/api/auth', authRouter);
 app.use('/api/chat', chatRouter);
-
-// TODO: Tambahkan route lain di sini seiring fitur berkembang
-// app.use('/api/profil',   profilRouter);
-// app.use('/api/bahan',    bahanMakananRouter);
-// app.use('/api/menu',     menuMakananRouter);
+app.use('/api/profile', profileRouter);
+app.use('/api/ingredients', ingredientsRouter);
+app.use('/api/meals', mealsRouter);
+app.use('/api/weight', weightRouter);
+app.use('/api/hydration', hydrationRouter);
 
 // ============================================================
 // Global error handler (tangkap error yang tidak tertangani)
@@ -77,6 +83,7 @@ app.listen(PORT, () => {
   console.log(`📋  Health check: http://localhost:${PORT}/health`);
   console.log(`🔐  Auth API:     http://localhost:${PORT}/api/auth`);
   console.log(`💬  Chat API:     http://localhost:${PORT}/api/chat`);
+  cekMigrasi();
   if (!process.env.OPENROUTER_API_KEY?.trim()) {
     console.warn('⚠️   OPENROUTER_API_KEY belum diisi di server/.env, fitur chat AI belum aktif.');
   }

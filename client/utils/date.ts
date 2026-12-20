@@ -27,3 +27,16 @@ export const addMonths = (date: Date, months: number) => {
   const day = Math.min(date.getDate(), daysInMonth(target.getFullYear(), target.getMonth()));
   return new Date(target.getFullYear(), target.getMonth(), day);
 };
+
+// Tanggal untuk dikirim ke server: teks lokal "2026-12-17" (bukan ISO, supaya tidak bergeser karena zona waktu)
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+export const toDateKey = (date: Date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+
+// "2026-12"
+export const toMonthKey = (date: Date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
+
+export const fromDateKey = (key: string) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};

@@ -30,6 +30,7 @@ export interface NewMealFormData {
 
 interface NewMealFormProps {
   selectedCategory: MealType;
+  submitting?: boolean; // sedang menyimpan ke server
   onBack: () => void;
   onSubmit: (data: NewMealFormData) => void;
 }
@@ -77,6 +78,7 @@ export default class NewMealForm extends Component<NewMealFormProps, NewMealForm
   };
 
   handleSubmit = () => {
+    if (this.props.submitting) return;
     const { foodName, calories, portion, protein, carbs, fats, saveToMyMeals } =
       this.state;
 
@@ -87,30 +89,25 @@ export default class NewMealForm extends Component<NewMealFormProps, NewMealForm
     const parsedCarbs = this.parseOptionalMacro(carbs);
     const parsedFats = this.parseOptionalMacro(fats);
 
-    if (!trimmedName) {
-      this.setState({ errorMessage: 'Food name is required.' });
+    // Batas sama dengan server (routes/meals.ts)
+    if (!trimmedName || trimmedName.length > 150) {
+      this.setState({ errorMessage: 'Food name is required (max 150 characters).' });
       return;
     }
 
-    if (!Number.isFinite(parsedCalories) || parsedCalories < 0) {
-      this.setState({ errorMessage: 'Enter a valid calorie value.' });
+    if (!Number.isFinite(parsedCalories) || parsedCalories < 0 || parsedCalories > 5000) {
+      this.setState({ errorMessage: 'Calories must be 0–5000 kcal per portion.' });
       return;
     }
 
-    if (!Number.isFinite(parsedPortion) || parsedPortion <= 0) {
-      this.setState({ errorMessage: 'Portion must be greater than 0.' });
+    if (!Number.isFinite(parsedPortion) || parsedPortion < 0.1 || parsedPortion > 20) {
+      this.setState({ errorMessage: 'Portion must be 0.1–20.' });
       return;
     }
 
-    if (
-      !Number.isFinite(parsedProtein) ||
-      parsedProtein < 0 ||
-      !Number.isFinite(parsedCarbs) ||
-      parsedCarbs < 0 ||
-      !Number.isFinite(parsedFats) ||
-      parsedFats < 0
-    ) {
-      this.setState({ errorMessage: 'Macros must be 0 or greater.' });
+    const macroValid = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1000;
+    if (!macroValid(parsedProtein) || !macroValid(parsedCarbs) || !macroValid(parsedFats)) {
+      this.setState({ errorMessage: 'Macros must be 0–1000 g.' });
       return;
     }
 
@@ -128,7 +125,7 @@ export default class NewMealForm extends Component<NewMealFormProps, NewMealForm
   };
 
   render() {
-    const { selectedCategory, onBack } = this.props;
+    const { selectedCategory, submitting, onBack } = this.props;
     const {
       foodName,
       calories,
@@ -279,11 +276,14 @@ export default class NewMealForm extends Component<NewMealFormProps, NewMealForm
         {/* Bottom Submit Button */}
         <View style={styles.footer}>
           <TouchableOpacity
-            style={styles.submitButton}
+            style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
             onPress={this.handleSubmit}
+            disabled={submitting}
             activeOpacity={0.8}
           >
-            <Text style={styles.submitButtonText}>Add to {categoryLabel}</Text>
+            <Text style={styles.submitButtonText}>
+              {submitting ? 'Saving...' : `Add to ${categoryLabel}`}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -383,6 +383,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  submitButtonDisabled: {
+    opacity: 0.6,
   },
   submitButtonText: {
     fontSize: 15,

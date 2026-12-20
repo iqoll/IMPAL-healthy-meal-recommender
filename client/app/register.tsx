@@ -1,4 +1,4 @@
-// app/(auth)/register.tsx
+// app/register.tsx
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Constants from 'expo-constants';
+import { getApiBaseUrl } from '@/services/api';
 import { colors } from '@/styles/global';
 import RegisterHeader from '@/components/RegisterHeader';
 import RegisterForm from '@/components/RegisterForm';
@@ -59,10 +59,7 @@ export default function RegisterScreen() {
 
     setIsLoading(true);
     try {
-      // Ambil IP host komputer secara otomatis dari Metro bundler jika berjalan via Expo Go / device fisik
-      const debuggerHost = Constants.expoConfig?.hostUri;
-      const hostIp = debuggerHost ? debuggerHost.split(':')[0] : '192.168.100.13';
-      const API_URL = `http://${hostIp}:5000/api/auth/register`;
+      const API_URL = `${getApiBaseUrl()}/api/auth/register`;
 
       const response = await fetch(API_URL, {
         method: 'POST',
@@ -83,7 +80,7 @@ export default function RegisterScreen() {
           [
             {
               text: 'OK',
-              onPress: () => router.replace('/(auth)/login'),
+              onPress: () => router.replace('/login'),
             },
           ]
         );
@@ -132,7 +129,7 @@ export default function RegisterScreen() {
         <RegisterFooter
           onRegisterPress={handleRegister}
           isLoading={isLoading}
-          onLoginPress={() => router.push('/(auth)/login')}
+          onLoginPress={() => router.push('/login')}
         />
       </ScrollView>
     </KeyboardAvoidingView>

@@ -1,4 +1,4 @@
-// app/(auth)/login.tsx
+// app/login.tsx
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -8,12 +8,12 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Constants from 'expo-constants';
 import { colors } from '@/styles/global';
 import LoginHeader from '@/components/LoginHeader';
 import LoginForm from '@/components/LoginForm';
 import LoginFooter from '@/components/LoginFooter';
 import { setSession } from '@/services/session';
+import { getApiBaseUrl } from '@/services/api';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -31,10 +31,7 @@ export default function LoginScreen() {
 
     setIsLoading(true);
     try {
-      // Ambil IP host komputer secara otomatis dari Metro bundler jika berjalan via Expo Go / device fisik
-      const debuggerHost = Constants.expoConfig?.hostUri;
-      const hostIp = debuggerHost ? debuggerHost.split(':')[0] : '192.168.100.13';
-      const API_URL = `http://${hostIp}:5000/api/auth/login`;
+      const API_URL = `${getApiBaseUrl()}/api/auth/login`;
       
       const response = await fetch(API_URL, {
         method: 'POST',
@@ -45,13 +42,9 @@ export default function LoginScreen() {
       const result = await response.json();
       
       if (response.ok) {
-        // Simpan token agar request lain (mis. chat AI) tahu siapa penggunanya
-        if (result.token && result.user) setSession(result.token, result.user);
-
-        // Jika sukses, tampilkan pesan dan arahkan ke halaman utama
-        const userName = result.user?.nama || result.data?.nama || 'Pengguna';
-        Alert.alert('Sukses', `Selamat datang, ${userName}!`);
-        router.replace('/(tabs)');
+        // Simpan token agar request lain tahu siapa penggunanya.
+        // Setelah sesi tersimpan, app/_layout.tsx otomatis memindahkan ke halaman utama.
+        await setSession(result.token, result.user);
       } else {
         // Jika password salah atau email tidak ditemukan
         Alert.alert('Gagal Login', result.message || 'Email atau password salah');
@@ -90,7 +83,7 @@ export default function LoginScreen() {
         <LoginFooter
           onLoginPress={handleLogin}
           isLoading={isLoading}
-          onSignUpPress={() => router.push('/(auth)/register')}
+          onSignUpPress={() => router.push('/register')}
         />
       </ScrollView>
     </KeyboardAvoidingView>

@@ -19,8 +19,8 @@ async function seed() {
     console.log('Hash yang akan disimpan:', hash);
 
     await conn.query(
-      `INSERT INTO pengguna (id_pengguna, nama, email, password_hash)
-       VALUES ('demo-user-0001-0000-000000000001', 'Haiqal Demo', 'demo@example.com', ?)
+      `INSERT INTO pengguna (nama, email, password_hash)
+       VALUES ('Haiqal Demo', 'demo@example.com', ?)
        ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash)`,
       [hash]
     );

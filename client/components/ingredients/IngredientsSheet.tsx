@@ -2,40 +2,34 @@
 // Pop up Ingredients. Dibuka dari kartu "Log Ingredients" di Home.
 // Isinya berganti antara daftar bahan dan form tambah / edit.
 import { useEffect, useState } from 'react';
-import { Alert, Platform } from 'react-native';
 import BottomSheet from '@/shared/BottomSheet';
 import IngredientForm from '@/components/ingredients/IngredientForm';
 import IngredientList from '@/components/ingredients/IngredientList';
 import Ingredient from '@/models/Ingredient';
+import { confirmAction } from '@/utils/confirm';
 
 interface IngredientsSheetProps {
   visible: boolean;
   startWithForm?: boolean;                  // true = langsung ke form "New Ingredients" (Quick log)
   ingredients: Ingredient[];
+  loading: boolean;
+  error: string | null;                     // Pesan jika daftar gagal dimuat
+  onRetry: () => void;
   onClose: () => void;
-  onSave: (ingredient: Ingredient) => void; // Dipanggil untuk tambah & edit (id sama = edit)
-  onDelete: (id: string) => void;
+  // Simpan ke server. Jika gagal, lempar error: form tetap terbuka agar isian tidak hilang.
+  onSave: (ingredient: Ingredient, isNew: boolean) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
 }
 
 type SheetView = { name: 'list' } | { name: 'form'; ingredient: Ingredient | null };
-
-// Alert bawaan React Native tidak tampil di web
-function confirmDelete(name: string, onConfirm: () => void) {
-  const message = `Delete "${name}" from your ingredients?`;
-  if (Platform.OS === 'web') {
-    if (window.confirm(message)) onConfirm();
-    return;
-  }
-  Alert.alert('Delete Ingredient', message, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: onConfirm },
-  ]);
-}
 
 export default function IngredientsSheet({
   visible,
   startWithForm = false,
   ingredients,
+  loading,
+  error,
+  onRetry,
   onClose,
   onSave,
   onDelete,
@@ -49,9 +43,19 @@ export default function IngredientsSheet({
   }, [visible, startWithForm]);
 
   const handleDelete = (ingredient: Ingredient) =>
-    confirmDelete(ingredient.name, () => {
-      onDelete(ingredient.id);
-      showList();
+    confirmAction({
+      title: 'Delete Ingredient',
+      message: `Delete "${ingredient.name}" from your ingredients?`,
+      confirmText: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await onDelete(ingredient.id);
+          showList();
+        } catch {
+          // Pesan error ditampilkan oleh pemanggil (onDelete)
+        }
+      },
     });
 
   return (
@@ -65,6 +69,9 @@ export default function IngredientsSheet({
       {view.name === 'list' ? (
         <IngredientList
           ingredients={ingredients}
+          loading={loading}
+          error={error}
+          onRetry={onRetry}
           onAdd={() => setView({ name: 'form', ingredient: null })}
           onEdit={(ingredient) => setView({ name: 'form', ingredient })}
           onDelete={handleDelete}
@@ -73,8 +80,8 @@ export default function IngredientsSheet({
         <IngredientForm
           ingredient={view.ingredient}
           onBack={showList}
-          onSave={(ingredient) => {
-            onSave(ingredient);
+          onSave={async (ingredient) => {
+            await onSave(ingredient, view.ingredient === null);
             showList();
           }}
           onDelete={handleDelete}

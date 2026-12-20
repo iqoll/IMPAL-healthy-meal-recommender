@@ -1,128 +1,148 @@
 -- =============================================================
--- Script Setup Database: healthy_meal_db
--- Jalankan sekali di MySQL sebelum menghidupkan server Node.js
--- Perintah: mysql -u root -p < database/setup.sql
+-- Script Setup Database: maseh_db
+-- Membuat database baru beserta semua tabelnya (sudah termasuk semua file di database/migrasi).
+-- Aman dijalankan berulang: tabel yang sudah ada tidak dihapus.
+-- Untuk database yang sudah ada, cukup jalankan file di database/migrasi.
+--
+-- Jalankan dari folder server:
+--   /opt/lampp/bin/mysql -h127.0.0.1 -uroot < database/setup.sql
+--
+-- Akun demo: demo@example.com / password123
+-- Isi data rekomendasi untuk akun demo (opsional): npm run seed:rekomendasi
 -- =============================================================
 
-CREATE DATABASE IF NOT EXISTS healthy_meal_db
+CREATE DATABASE IF NOT EXISTS maseh_db
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE healthy_meal_db;
+USE maseh_db;
 
--- -------------------------------------------------------------
--- Tabel: pengguna
--- Menyimpan akun dan kredensial login
--- -------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS pengguna (
-  id_pengguna  CHAR(36)       NOT NULL DEFAULT (UUID())  COMMENT 'UUID primary key',
-  nama         VARCHAR(100)   NOT NULL,
-  email        VARCHAR(150)   NOT NULL,
-  password_hash VARCHAR(255)  NOT NULL                   COMMENT 'Hash bcrypt',
-  created_at   TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at   TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id_pengguna),
-  UNIQUE KEY uq_email (email)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- -------------------------------------------------------------
--- Tabel: profil
--- Data fisik & target nutrisi per pengguna
--- -------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS profil (
-  id_profil       CHAR(36)     NOT NULL DEFAULT (UUID()),
-  id_pengguna     CHAR(36)     NOT NULL,
-  username        VARCHAR(80),
-  gender          ENUM('Pria','Wanita')  NOT NULL,
-  tinggi_badan    FLOAT        NOT NULL  COMMENT 'dalam cm',
-  berat_badan     FLOAT        NOT NULL  COMMENT 'dalam kg',
-  usia            INT          NOT NULL,
-  tujuan_kalori   INT          NOT NULL DEFAULT 2000,
-  asupan_air      INT          NOT NULL DEFAULT 2000  COMMENT 'dalam mL',
-  created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id_profil),
-  CONSTRAINT fk_profil_pengguna FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- -------------------------------------------------------------
--- Tabel: preferensi
--- Alergi, pantangan diet, dan preferensi makanan
--- -------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS preferensi (
-  id_preferensi   CHAR(36)  NOT NULL DEFAULT (UUID()),
-  id_pengguna     CHAR(36)  NOT NULL,
-  allergies       JSON      COMMENT 'Array string alergi, misal ["kacang","susu"]',
-  diet_restrictions JSON    COMMENT 'Array string pantangan, misal ["vegetarian"]',
-  food_preferences JSON     COMMENT 'Array string preferensi, misal ["pedas","gurih"]',
-  created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id_preferensi),
-  UNIQUE KEY uq_preferensi_pengguna (id_pengguna),
-  CONSTRAINT fk_preferensi_pengguna FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- -------------------------------------------------------------
--- Tabel: bahan_makanan
--- Stok bahan yang dimiliki pengguna
--- -------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS bahan_makanan (
-  id_bahan        CHAR(36)     NOT NULL DEFAULT (UUID()),
-  id_pengguna     CHAR(36)     NOT NULL,
-  nama_bahan      VARCHAR(120) NOT NULL,
-  kategori_bahan  VARCHAR(80),
-  jumlah_bahan    FLOAT        NOT NULL DEFAULT 0,
-  satuan          VARCHAR(20)  DEFAULT 'gram',
-  date_added      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id_bahan),
-  CONSTRAINT fk_bahan_pengguna FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- -------------------------------------------------------------
--- Tabel: menu_makanan
--- Riwayat / log makanan harian pengguna
--- -------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS menu_makanan (
-  id_menu         CHAR(36)     NOT NULL DEFAULT (UUID()),
-  id_pengguna     CHAR(36)     NOT NULL,
-  nama_menu       VARCHAR(150) NOT NULL,
-  info_kalori     FLOAT        NOT NULL DEFAULT 0,
-  info_protein    FLOAT        NOT NULL DEFAULT 0,
-  info_fats       FLOAT        NOT NULL DEFAULT 0,
-  info_carbs      FLOAT        NOT NULL DEFAULT 0,
-  waktu_makan     VARCHAR(30)  COMMENT 'Sarapan / Makan Siang / Makan Malam / Snack',
-  schedule        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  kategori_menu   JSON         COMMENT 'Array tag, misal ["Tinggi Protein","Sehat"]',
-  created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id_menu),
-  CONSTRAINT fk_menu_pengguna FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- -------------------------------------------------------------
--- Tabel: chat_ai
--- Riwayat sesi percakapan dengan AI
--- -------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS chat_ai (
-  id_chat         CHAR(36)   NOT NULL DEFAULT (UUID()),
-  id_pengguna     CHAR(36)   NOT NULL,
-  peran           ENUM('user','ai') NOT NULL,
-  pesan           TEXT       NOT NULL,
-  rekomendasi     JSON       COMMENT 'Objek rekomendasi menu (opsional)',
-  created_at      TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id_chat),
-  CONSTRAINT fk_chat_pengguna FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `pengguna` (
+  `id_pengguna` int(11) NOT NULL AUTO_INCREMENT,
+  `nama` varchar(100) NOT NULL,
+  `email` varchar(150) NOT NULL,
+  `no_hp` varchar(20) DEFAULT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `dibuat_pada` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id_pengguna`),
+  UNIQUE KEY `email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `profil` (
+  `id_profil` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) NOT NULL,
+  `usia` int(11) DEFAULT NULL,
+  `jenis_kelamin` varchar(10) DEFAULT NULL,
+  `tinggi_cm` decimal(5,1) DEFAULT NULL,
+  `berat_kg` decimal(5,1) DEFAULT NULL,
+  `tujuan` varchar(30) DEFAULT NULL,
+  `level_aktivitas` varchar(30) DEFAULT NULL,
+  PRIMARY KEY (`id_profil`),
+  UNIQUE KEY `id_pengguna` (`id_pengguna`),
+  CONSTRAINT `fk_profil_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `kebutuhan_nutrisi` (
+  `id_kebutuhan` int(11) NOT NULL AUTO_INCREMENT,
+  `id_profil` int(11) NOT NULL,
+  `target_kalori` int(11) DEFAULT NULL,
+  `target_protein_g` decimal(6,1) DEFAULT NULL,
+  `target_karbo_g` decimal(6,1) DEFAULT NULL,
+  `target_lemak_g` decimal(6,1) DEFAULT NULL,
+  `diperbarui_pada` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id_kebutuhan`),
+  UNIQUE KEY `id_profil` (`id_profil`),
+  CONSTRAINT `fk_nutrisi_profil` FOREIGN KEY (`id_profil`) REFERENCES `profil` (`id_profil`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `preferensi` (
+  `id_preferensi` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) NOT NULL,
+  `jenis_diet` varchar(50) DEFAULT NULL,
+  `alergi` text DEFAULT NULL,
+  `bahan_tidak_disukai` text DEFAULT NULL,
+  PRIMARY KEY (`id_preferensi`),
+  UNIQUE KEY `id_pengguna` (`id_pengguna`),
+  CONSTRAINT `fk_preferensi_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `bahan_makanan` (
+  `id_bahan` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) NOT NULL,
+  `nama_bahan` varchar(100) NOT NULL,
+  `kategori` varchar(30) DEFAULT NULL,
+  `jumlah` decimal(8,2) DEFAULT NULL,
+  `satuan` varchar(20) DEFAULT NULL,
+  `tgl_kadaluarsa` date DEFAULT NULL,
+  `ditambahkan_pada` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id_bahan`),
+  KEY `fk_bahan_pengguna` (`id_pengguna`),
+  CONSTRAINT `fk_bahan_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `menu_makanan` (
+  `id_menu` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) DEFAULT NULL,
+  `nama_menu` varchar(150) NOT NULL,
+  `kalori` int(11) DEFAULT NULL,
+  `protein_g` decimal(6,1) DEFAULT NULL,
+  `karbo_g` decimal(6,1) DEFAULT NULL,
+  `lemak_g` decimal(6,1) DEFAULT NULL,
+  `kategori` varchar(50) DEFAULT NULL,
+  `tersimpan` tinyint(1) NOT NULL DEFAULT 0,
+  `dibuat_pada` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id_menu`),
+  KEY `fk_menu_pengguna` (`id_pengguna`),
+  CONSTRAINT `fk_menu_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `log_kalender` (
+  `id_log` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) NOT NULL,
+  `id_menu` int(11) NOT NULL,
+  `tanggal` date NOT NULL,
+  `waktu_makan` varchar(20) DEFAULT NULL,
+  `porsi` decimal(5,2) NOT NULL DEFAULT 1.00,
+  `berat_badan_kg` decimal(5,1) DEFAULT NULL,
+  `dicatat_pada` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id_log`),
+  KEY `fk_log_pengguna` (`id_pengguna`),
+  KEY `fk_log_menu` (`id_menu`),
+  KEY `idx_log_pengguna_tanggal` (`id_pengguna`,`tanggal`),
+  CONSTRAINT `fk_log_menu` FOREIGN KEY (`id_menu`) REFERENCES `menu_makanan` (`id_menu`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_log_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `log_asupan_air` (
+  `id_air` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) NOT NULL,
+  `tanggal` date NOT NULL,
+  `target_ml` int(11) DEFAULT 2000,
+  `jumlah_ml` int(11) NOT NULL DEFAULT 0,
+  `waktu_catat` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id_air`),
+  KEY `fk_air_pengguna` (`id_pengguna`),
+  KEY `idx_air_pengguna_tanggal` (`id_pengguna`,`tanggal`),
+  CONSTRAINT `fk_air_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `log_berat_badan` (
+  `id_berat` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) NOT NULL,
+  `tanggal` date NOT NULL,
+  `berat_kg` decimal(5,1) NOT NULL,
+  `dicatat_pada` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id_berat`),
+  UNIQUE KEY `uq_berat_pengguna_tanggal` (`id_pengguna`,`tanggal`),
+  CONSTRAINT `fk_berat_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `feedback` (
+  `id_feedback` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) NOT NULL,
+  `kategori` varchar(30) DEFAULT NULL,
+  `pesan` text NOT NULL,
+  `dibuat_pada` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id_feedback`),
+  KEY `fk_feedback_pengguna` (`id_pengguna`),
+  CONSTRAINT `fk_feedback_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =============================================================
--- Data Seed (Akun demo untuk pengujian tim)
--- Password: "password123" di-hash dengan bcrypt round 10
--- Gunakan: node -e "const b=require('bcryptjs');console.log(b.hashSync('password123',10))"
--- untuk mendapatkan hash terbaru jika diperlukan
+-- Akun demo untuk pengujian tim (password: password123)
 -- =============================================================
-INSERT IGNORE INTO pengguna (id_pengguna, nama, email, password_hash) VALUES
-  ('demo-user-0001-0000-000000000001',
-   'Haiqal Demo',
-   'demo@example.com',
-   '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lihO');
+INSERT IGNORE INTO pengguna (nama, email, password_hash) VALUES
+  ('Haiqal Demo', 'demo@example.com', '$2b$10$dZe9IbGfCsdpJRkb8i4JZuk63qOmnLKg36t/demDcCajVHaGJ4yUa');
 
-SELECT 'Setup database healthy_meal_db selesai.' AS status;
+SELECT 'Setup database maseh_db selesai.' AS status;

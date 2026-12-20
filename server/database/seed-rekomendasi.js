@@ -33,21 +33,22 @@ const PREFERENSI = {
   bahan_tidak_disukai: 'Pare, Terong',
 };
 
-// [nama, jumlah, satuan, kedaluwarsa (hari dari hari ini)]
+// [nama, kategori, jumlah, satuan, kedaluwarsa (hari dari hari ini)]
+// Kategori & satuan mengikuti pilihan di fitur Ingredients (client/models/Ingredient.ts).
 // Tanggal dibuat relatif terhadap hari ini supaya data mock tidak "basi".
 const BAHAN = [
-  ['Bayam', 1, 'ikat', 1],
-  ['Dada ayam', 500, 'gram', 2],
-  ['Brokoli', 250, 'gram', 3],
-  ['Pisang', 4, 'buah', 3],
-  ['Tahu', 4, 'potong', 4],
-  ['Tomat', 3, 'buah', 5],
-  ['Yogurt plain', 200, 'ml', 6],
-  ['Wortel', 300, 'gram', 7],
-  ['Telur', 6, 'butir', 10],
-  ['Bawang putih', 10, 'siung', 30],
-  ['Nasi merah', 1, 'kg', 60],
-  ['Oat', 500, 'gram', 90],
+  ['Bayam', 'Veggies', 250, 'g', 1],
+  ['Dada ayam', 'Meat', 500, 'g', 2],
+  ['Brokoli', 'Veggies', 250, 'g', 3],
+  ['Pisang', 'Fruits', 4, 'pcs', 3],
+  ['Tahu', 'Other', 4, 'pcs', 4],
+  ['Tomat', 'Veggies', 3, 'pcs', 5],
+  ['Yogurt plain', 'Dairy', 200, 'g', 6],
+  ['Wortel', 'Veggies', 300, 'g', 7],
+  ['Telur', 'Other', 6, 'pcs', 10],
+  ['Bawang putih', 'Herbs & Spices', 10, 'pcs', 30],
+  ['Nasi merah', 'Grains', 1, 'kg', 60],
+  ['Oat', 'Grains', 500, 'g', 90],
 ];
 
 async function seed() {
@@ -62,7 +63,7 @@ async function seed() {
   try {
     const [users] = await conn.query('SELECT id_pengguna, nama FROM pengguna WHERE email = ?', [EMAIL_DEMO]);
     if (users.length === 0) {
-      throw new Error(`Akun ${EMAIL_DEMO} tidak ditemukan. Import maseh_db.sql terlebih dahulu.`);
+      throw new Error(`Akun ${EMAIL_DEMO} tidak ditemukan. Jalankan database/setup.sql terlebih dahulu.`);
     }
     const { id_pengguna: userId, nama } = users[0];
 
@@ -90,11 +91,11 @@ async function seed() {
       [userId, PREFERENSI.jenis_diet, PREFERENSI.alergi, PREFERENSI.bahan_tidak_disukai]
     );
 
-    for (const [namaBahan, jumlah, satuan, hari] of BAHAN) {
+    for (const [namaBahan, kategori, jumlah, satuan, hari] of BAHAN) {
       await conn.query(
-        `INSERT INTO bahan_makanan (id_pengguna, nama_bahan, jumlah, satuan, tgl_kadaluarsa)
-         VALUES (?, ?, ?, ?, CURDATE() + INTERVAL ? DAY)`,
-        [userId, namaBahan, jumlah, satuan, hari]
+        `INSERT INTO bahan_makanan (id_pengguna, nama_bahan, kategori, jumlah, satuan, tgl_kadaluarsa)
+         VALUES (?, ?, ?, ?, ?, CURDATE() + INTERVAL ? DAY)`,
+        [userId, namaBahan, kategori, jumlah, satuan, hari]
       );
     }
 

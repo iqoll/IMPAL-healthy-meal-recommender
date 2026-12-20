@@ -84,7 +84,7 @@ export default function IngredientRow({
         <View style={styles.textColumn}>
           <Text style={styles.name} numberOfLines={1}>{ingredient.name}</Text>
           <Text style={styles.info} numberOfLines={1}>
-            {ingredient.category}  •  {ingredient.addedLabel}
+            {ingredient.categoryLabel}  •  {ingredient.addedLabel}
           </Text>
         </View>
         <Text style={styles.quantity}>{ingredient.quantityLabel}</Text>

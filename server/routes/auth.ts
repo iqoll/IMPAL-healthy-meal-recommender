@@ -6,6 +6,7 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import pool from '../database/connection';
+import { jwtSecret } from '../middleware/auth';
 
 const router = Router();
 
@@ -140,10 +141,9 @@ router.post('/login', async (req: Request, res: Response) => {
     }
 
     // Buat JWT token (berlaku 7 hari)
-    const jwtSecret = process.env.JWT_SECRET || 'fallback_secret_ganti_ini';
     const token = jwt.sign(
       { id: pengguna.id_pengguna, email: pengguna.email },
-      jwtSecret,
+      jwtSecret(),
       { expiresIn: '7d' }
     );
 

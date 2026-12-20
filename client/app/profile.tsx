@@ -2,50 +2,86 @@ import React, { Component } from 'react';
 import { View, ScrollView, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import UserProfile from '@/types/UserProfile';
-import PersonalDetails from '@/models/PersonalDetails';                    // BARU
-import PersonalDetailsSheet from '@/components/PersonalDetailsSheet';      // BARU
-import FoodPreferences from '@/models/FoodPreferences';                    // BARU
-import FoodPreferencesSheet from '@/components/profile/FoodPreferencesSheet'; // BARU
+import PersonalDetails, { PersonalDetailsJSON } from '@/models/PersonalDetails';
+import PersonalDetailsSheet from '@/components/PersonalDetailsSheet';
+import FoodPreferences from '@/models/FoodPreferences';
+import FoodPreferencesSheet from '@/components/profile/FoodPreferencesSheet';
 import ProfileHeader from '@/components/profile/ProfileHeader';
 import ProfileAvatar from '@/components/profile/ProfileAvatar';
 import ProfileMenuItem from '@/components/profile/ProfileMenuItem';
+import { apiRequest } from '@/services/api';
+import { clearSession, getCurrentUser, updateSessionUser, SessionUser } from '@/services/session';
+import { confirmAction, showError } from '@/utils/confirm';
 
 interface ProfileScreenState {
   user: UserProfile;
-  personalDetails: PersonalDetails;     // BARU
-  showPersonalDetails: boolean;         // BARU
-  foodPreferences: FoodPreferences;     // BARU
-  showFoodPreferences: boolean;         // BARU
+  personalDetails: PersonalDetails;
+  personalDetailsLoaded: boolean;  // false sampai data dari server diterima
+  showPersonalDetails: boolean;
+  foodPreferences: FoodPreferences;
+  showFoodPreferences: boolean;
+}
+
+interface ProfileResponse {
+  profile: PersonalDetailsJSON;
+  user?: SessionUser;
 }
 
 export default class ProfileScreen extends Component<{}, ProfileScreenState> {
+  private mounted = false;
+
   constructor(props: {}) {
     super(props);
 
+    // Sementara data dari server dimuat, tampilkan nama & email dari sesi login
+    const sessionUser = getCurrentUser();
     const user = new UserProfile({
-      id: '1',
-      name: 'Jane Doe',
-      email: 'janedoe123@sample.com',
+      id: String(sessionUser?.id ?? ''),
+      name: sessionUser?.nama ?? '',
+      email: sessionUser?.email ?? '',
       avatarUri: null,
       notificationsEnabled: true,
     });
 
     this.state = {
       user,
-      // BARU: data awal Personal Details (nanti diganti dari API)
       personalDetails: new PersonalDetails({
         fullName: user.name,
         email: user.email,
-        phoneNumber: '+62 8899 0099 1234',
-        caloriesGoal: 1500,
-        weightKg: 60,
-        heightCm: 170,
+        phoneNumber: '',
+        caloriesGoal: null,
+        weightKg: null,
+        heightCm: null,
       }),
-      showPersonalDetails: false,       // BARU
-      foodPreferences: FoodPreferences.empty(), // BARU: nanti diganti dari API
-      showFoodPreferences: false,       // BARU
+      personalDetailsLoaded: false,
+      showPersonalDetails: false,
+      foodPreferences: FoodPreferences.empty(), // TODO: dari API (ditunda, menunggu revisi Food Preferences)
+      showFoodPreferences: false,
     };
   }
+
+  componentDidMount() {
+    this.mounted = true;
+    this.loadPersonalDetails();
+  }
+
+  componentWillUnmount() {
+    this.mounted = false;
+  }
+
+  // true jika data berhasil dimuat
+  loadPersonalDetails = async (): Promise<boolean> => {
+    try {
+      const { profile } = await apiRequest<ProfileResponse>('/api/profile');
+      if (this.mounted) {
+        this.setState({ personalDetails: PersonalDetails.fromJSON(profile), personalDetailsLoaded: true });
+      }
+      return true;
+    } catch (error) {
+      console.warn('[profile] gagal memuat', error);
+      return false;
+    }
+  };
 
   handleBackPress = () => {
     if (router.canGoBack()) {
@@ -59,33 +95,42 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
     Alert.alert('Edit Foto', 'Hubungkan dengan expo-image-picker di sini.');
   };
 
-  // BARU: buka pop up, bukan navigasi
-  handlePersonalDetails = () => {
+  // Pop up baru dibuka setelah data dari server ada, supaya isian yang kosong tidak ikut tersimpan
+  handlePersonalDetails = async () => {
+    if (!this.state.personalDetailsLoaded && !(await this.loadPersonalDetails())) {
+      showError('Personal Details', 'Data profil belum bisa dimuat. Pastikan backend aktif, lalu coba lagi.');
+      return;
+    }
     this.setState({ showPersonalDetails: true });
   };
 
-  // BARU
   handleClosePersonalDetails = () => {
     this.setState({ showPersonalDetails: false });
   };
 
-  // BARU: dipanggil setelah validasi di sheet lolos
+  // Dipanggil setelah validasi di sheet lolos. Error dilempar lagi agar sheet tetap di mode edit.
   handleSavePersonalDetails = async (updated: PersonalDetails) => {
-    // TODO: panggil API di sini (kalau gagal, throw error agar sheet tetap mode edit)
-    this.setState({ personalDetails: updated });
+    try {
+      const { profile, user } = await apiRequest<ProfileResponse>('/api/profile', {
+        method: 'PUT',
+        body: updated.toJSON(),
+      });
+      if (user) await updateSessionUser(user); // Nama di Home ikut berubah
+      this.setState({ personalDetails: PersonalDetails.fromJSON(profile) });
+    } catch (error) {
+      showError('Gagal menyimpan', error instanceof Error ? error.message : String(error));
+      throw error;
+    }
   };
 
   handleFoodPreferences = () => {
-    // Alert.alert('Food Preferences', 'Navigasi ke halaman Food Preferences');
-    this.setState({ showFoodPreferences: true });   // BARU: buka pop up
+    this.setState({ showFoodPreferences: true });
   };
 
-  // BARU
   handleCloseFoodPreferences = () => {
     this.setState({ showFoodPreferences: false });
   };
 
-  // BARU: dipanggil setelah Save di sheet berhasil
   handleSavedFoodPreferences = (updated: FoodPreferences) => {
     this.setState({ foodPreferences: updated });
   };
@@ -96,13 +141,24 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
     this.setState({ user });
   };
 
+  // Setelah sesi dihapus, app/_layout.tsx otomatis membuka halaman login
+  handleLogout = () => {
+    confirmAction({
+      title: 'Log out',
+      message: 'Log out from your account?',
+      confirmText: 'Log out',
+      destructive: true,
+      onConfirm: () => clearSession(),
+    });
+  };
+
   render() {
     const {
       user,
       personalDetails,
       showPersonalDetails,
-      foodPreferences,        // BARU
-      showFoodPreferences,    // BARU
+      foodPreferences,
+      showFoodPreferences,
     } = this.state;
 
     return (
@@ -114,8 +170,8 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
           showsVerticalScrollIndicator={false}
         >
           <ProfileAvatar
-            name={personalDetails.fullName}      // BARU: ikut berubah setelah Save
-            email={personalDetails.email}        // BARU
+            name={personalDetails.fullName}
+            email={personalDetails.email}
             avatarUri={user.avatarUri}
             onEditAvatar={this.handleEditAvatar}
           />
@@ -145,10 +201,18 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
               switchValue={user.notificationsEnabled}
               onToggleSwitch={this.handleToggleNotifications}
             />
+
+            <ProfileMenuItem
+              iconFamily="Ionicons"
+              iconName="log-out-outline"
+              label="Log out"
+              type="link"
+              onPress={this.handleLogout}
+            />
           </View>
         </ScrollView>
 
-        {/* BARU: pop up Personal Details (Modal, jadi posisinya bebas) */}
+        {/* Pop up Personal Details (Modal, jadi posisinya bebas) */}
         <PersonalDetailsSheet
           visible={showPersonalDetails}
           details={personalDetails}
@@ -156,7 +220,7 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
           onSave={this.handleSavePersonalDetails}
         />
 
-        {/* BARU: pop up Food Preferences */}
+        {/* Pop up Food Preferences */}
         <FoodPreferencesSheet
           visible={showFoodPreferences}
           initialValue={foodPreferences}
