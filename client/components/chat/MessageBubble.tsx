@@ -7,6 +7,8 @@ import RecipeCard from './RecipeCard';
 
 interface MessageBubbleProps {
   message: ChatMessage;
+  isRecipeAdded?: boolean;
+  isRecipeAdding?: boolean;
   onAddRecipePress?: () => void;
   onRecipePress?: () => void;
 }
@@ -24,7 +26,13 @@ function renderFormattedText(text: string, boldStyle: object) {
   );
 }
 
-export default function MessageBubble({ message, onAddRecipePress, onRecipePress }: MessageBubbleProps) {
+export default function MessageBubble({
+  message,
+  isRecipeAdded,
+  isRecipeAdding,
+  onAddRecipePress,
+  onRecipePress,
+}: MessageBubbleProps) {
   if (message.role === 'user') {
     return (
       <View style={[styles.bubble, styles.userBubble]}>
@@ -50,6 +58,8 @@ export default function MessageBubble({ message, onAddRecipePress, onRecipePress
         {message.recipe && (
           <RecipeCard
             recipe={message.recipe}
+            isAdded={isRecipeAdded}
+            isAdding={isRecipeAdding}
             onAddPress={onAddRecipePress}
             onRecipePress={onRecipePress}
           />

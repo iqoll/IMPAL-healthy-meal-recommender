@@ -3,8 +3,12 @@ import { View, FlatList, StyleSheet, KeyboardAvoidingView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/styles/global';
-import { ChatMessage } from '@/types/chat';
+import { ChatMessage, RecipeRecommendation } from '@/types/chat';
 import { createUserMessage, sendChatMessage } from '@/services/chat';
+import { useMeals } from '@/contexts/MealsContext';
+import { logMeal } from '@/services/meals';
+import { startOfDay } from '@/utils/date';
+import { showError } from '@/utils/confirm';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import ChatHeader from '@/components/chat/ChatHeader';
 import ChatInput from '@/components/chat/ChatInput';
@@ -25,9 +29,11 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const keyboardVisible = useKeyboardVisible();
+  const { isRecipeAdded, linkRecipe, setSelectedDate } = useMeals();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
+  const [addingRecipeId, setAddingRecipeId] = useState<string | null>(null);
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();
@@ -47,6 +53,35 @@ export default function ChatScreen() {
     } finally {
       setIsTyping(false);
     }
+  };
+
+  // Simpan menu rekomendasi AI ke makanan hari ini, lalu buka halaman Meals.
+  // Jika sudah pernah ditambahkan, hanya membuka halaman Meals (tidak dobel).
+  const handleAddRecipe = async (recipe: RecipeRecommendation) => {
+    if (addingRecipeId) return;
+    const today = startOfDay(new Date());
+
+    if (!isRecipeAdded(recipe.id)) {
+      setAddingRecipeId(recipe.id);
+      try {
+        const { title, calories, protein, carbs, fats, mealType } = recipe;
+        const { entry } = await logMeal({
+          date: today,
+          type: mealType,
+          menu: { name: title, calories, protein, carbs, fats },
+          saveToMyMeals: false,
+          source: 'ai',
+        });
+        linkRecipe(recipe.id, entry.id);
+      } catch (error) {
+        showError('Gagal menyimpan', error instanceof Error ? error.message : String(error));
+        return;
+      } finally {
+        setAddingRecipeId(null);
+      }
+    }
+    setSelectedDate(today);
+    router.navigate('/meals');
   };
 
   const data = isTyping ? [...messages, TYPING_MESSAGE] : messages;
@@ -75,6 +110,7 @@ export default function ChatScreen() {
         onLayout={scrollToBottom}            // Tinggi list berubah karena keyboard
         renderItem={({ item, index }) => {
           const prev = data[index - 1];
+          const { recipe } = item;
           const showDate = !prev || isDifferentDay(prev.createdAt, item.createdAt);
 
           return (
@@ -82,7 +118,9 @@ export default function ChatScreen() {
               {showDate && <DateSeparator date={item.createdAt} />}
               <MessageBubble
                 message={item}
-                onAddRecipePress={() => {}} // nanti diganti ke tambah ke Daily Meals
+                isRecipeAdded={!!recipe && isRecipeAdded(recipe.id)}
+                isRecipeAdding={!!recipe && addingRecipeId === recipe.id}
+                onAddRecipePress={recipe ? () => handleAddRecipe(recipe) : undefined}
                 onRecipePress={() => {}}    // nanti diganti ke halaman resep
               />
             </View>

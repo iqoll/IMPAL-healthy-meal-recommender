@@ -3,7 +3,7 @@
 // Dipakai halaman Meals, Calendar, dan kartu My Target di Home.
 import { apiRequest } from '@/services/api';
 import { DayStatus } from '@/types/calendar';
-import { DailyGoal, MealEntry, MealType } from '@/types/meal';
+import { DailyGoal, MealEdit, MealEntry, MealSource, MealType, PortionNutrition } from '@/types/meal';
 import { SavedMealOption } from '@/components/log-food/MealOptionCard';
 import { toDateKey, toMonthKey } from '@/utils/date';
 
@@ -44,17 +44,13 @@ export async function fetchSavedMeals(): Promise<SavedMealOption[]> {
   return meals;
 }
 
-export interface NewMealPayload {
+export interface NewMealPayload extends PortionNutrition {
   name: string;
-  calories: number; // per porsi
-  protein: number;
-  carbs: number;
-  fats: number;
 }
 
 type LogMealInput =
   | { date: Date; type: MealType; portion?: number; menuId: string }
-  | { date: Date; type: MealType; portion?: number; menu: NewMealPayload; saveToMyMeals: boolean };
+  | { date: Date; type: MealType; portion?: number; menu: NewMealPayload; saveToMyMeals: boolean; source?: MealSource };
 
 // savedMeal terisi jika makanan baru juga disimpan ke "My meals"
 export async function logMeal(input: LogMealInput): Promise<{ entry: MealEntry; savedMeal: SavedMealOption | null }> {
@@ -64,6 +60,14 @@ export async function logMeal(input: LogMealInput): Promise<{ entry: MealEntry; 
     { method: 'POST', body: { date: toDateKey(date), mealType: type, ...rest } },
   );
   return { entry: fromJSON(entry), savedMeal };
+}
+
+export async function updateMealEntry(id: string, { type, portion, ...menu }: MealEdit): Promise<MealEntry> {
+  const { entry } = await apiRequest<{ entry: MealEntryJSON }>(`/api/meals/log/${id}`, {
+    method: 'PUT',
+    body: { mealType: type, portion, menu },
+  });
+  return fromJSON(entry);
 }
 
 export async function deleteMealEntry(id: string): Promise<void> {

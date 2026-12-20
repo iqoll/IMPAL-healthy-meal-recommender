@@ -4,21 +4,24 @@ import { useFocusEffect } from 'expo-router';
 import { colors, fonts, globalStyles } from '@/styles/global';
 import { Text } from '@/shared/AppText';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
-import { DailyGoal, MacroNutrient, MealEntry, MealType } from '@/types/meal';
+import { useMeals } from '@/contexts/MealsContext';
+import { DailyGoal, MacroNutrient, MealEdit, MealEntry, MealType } from '@/types/meal';
 import {
   deleteMealEntry,
   fetchDayMeals,
   fetchSavedMeals,
   logMeal,
   sumMeals,
+  updateMealEntry,
 } from '@/services/meals';
-import { addDays, startOfDay, toDateKey } from '@/utils/date';
+import { addDays, toDateKey } from '@/utils/date';
 import { confirmAction, showError, showMessage } from '@/utils/confirm';
 import DateSelector from '@/components/meals/DateSelector';
 import CalorieGauge from '@/components/meals/CalorieGauge';
 import MacroSummary from '@/components/meals/MacroSummary';
 import MealsSectionHeader from '@/components/meals/MealsSectionHeader';
 import MealGroup from '@/components/meals/MealGroup';
+import EditMealSheet from '@/components/meals/EditMealSheet';
 import LogFoodSheet from '@/components/log-food/LogFoodSheet';
 import { SavedMealOption } from '@/components/log-food/MealOptionCard';
 import { NewMealFormData } from '@/components/log-food/NewMealForm';
@@ -35,7 +38,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 export default function MealsScreen() {
   const tabBarSpace = useTabBarSpace();
-  const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
+  const { selectedDate, setSelectedDate, unlinkMeal } = useMeals();
   const dateKey = toDateKey(selectedDate);
 
   // ---------- Makanan tanggal terpilih (server: /api/meals/day) ----------
@@ -135,17 +138,44 @@ export default function MealsScreen() {
     }
   };
 
-  // ---------- Hapus makanan (tap item) ----------
-  const handleMealPress = (meal: MealEntry) =>
+  // ---------- Edit & hapus makanan (geser item ke kiri, atau tap untuk edit) ----------
+  const [openMealId, setOpenMealId] = useState<string | null>(null); // Hanya satu item yang terbuka
+  // Makanan tetap disimpan saat sheet ditutup, agar isinya tidak hilang selama animasi tutup
+  const [editSheet, setEditSheet] = useState<{ visible: boolean; meal: MealEntry | null }>({
+    visible: false,
+    meal: null,
+  });
+  const closeEditSheet = () => setEditSheet((prev) => ({ ...prev, visible: false }));
+
+  const handleEditMeal = (meal: MealEntry) => {
+    setOpenMealId(null);
+    setEditSheet({ visible: true, meal });
+  };
+
+  // Jika gagal, form tetap terbuka agar isiannya tidak hilang
+  const handleSaveMeal = async (id: string, edited: MealEdit) => {
+    try {
+      const entry = await updateMealEntry(id, edited);
+      setDay((prev) => (prev ? { ...prev, entries: prev.entries.map((e) => (e.id === id ? entry : e)) } : prev));
+      closeEditSheet();
+    } catch (e) {
+      showError('Gagal menyimpan', errorText(e));
+    }
+  };
+
+  const handleDeleteMeal = (meal: MealEntry) =>
     confirmAction({
-      title: 'Hapus makanan?',
-      message: `Hapus "${meal.name}" dari catatan makan?`,
-      confirmText: 'Hapus',
+      title: 'Delete Meal',
+      message: `Delete "${meal.name}" from your meals?`,
+      confirmText: 'Delete',
       destructive: true,
       onConfirm: async () => {
         try {
           await deleteMealEntry(meal.id);
           setDay((prev) => (prev ? { ...prev, entries: prev.entries.filter((e) => e.id !== meal.id) } : prev));
+          unlinkMeal(meal.id);
+          setOpenMealId(null);
+          closeEditSheet();
         } catch (e) {
           showError('Gagal menghapus', errorText(e));
         }
@@ -160,6 +190,7 @@ export default function MealsScreen() {
         style={globalStyles.container}
         contentContainerStyle={{ paddingBottom: tabBarSpace }} // Konten paling bawah tidak tertutup tab bar
         showsVerticalScrollIndicator={false}
+        onScrollBeginDrag={() => setOpenMealId(null)}
       >
         <DateSelector
           date={selectedDate}
@@ -194,7 +225,10 @@ export default function MealsScreen() {
               key={group.type}
               title={group.title}
               meals={meals.filter((meal) => meal.type === group.type)}
-              onMealPress={handleMealPress}
+              openMealId={openMealId}
+              onOpenMealChange={setOpenMealId}
+              onEditMeal={handleEditMeal}
+              onDeleteMeal={handleDeleteMeal}
             />
           ))
         )}
@@ -208,6 +242,14 @@ export default function MealsScreen() {
         mealsError={savedError}
         onAddSavedMeal={handleAddSavedMeal}
         onSubmitNewMeal={handleSubmitNewMeal}
+      />
+
+      <EditMealSheet
+        visible={editSheet.visible}
+        meal={editSheet.meal}
+        onClose={closeEditSheet}
+        onSave={handleSaveMeal}
+        onDelete={handleDeleteMeal}
       />
     </>
   );
