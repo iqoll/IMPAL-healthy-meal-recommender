@@ -1,0 +1,80 @@
+# Uji UI (end-to-end)
+
+Skrip ini membuka aplikasi versi web di Chrome dengan ukuran layar HP (390×844, sebagian 360×740 dan 360×640). Skrip lalu mengisi form, menekan tombol, dan menggeser item, kemudian memeriksa hasil di layar dan di database. Untuk tiap butir uji, skrip juga mengambil screenshot. Kode butirnya sama dengan `docs/log-uji.md` (misalnya `DUPL-04_02`).
+
+## Persiapan (sekali)
+
+1. `npm install` di folder `client/`. Ini memasang `playwright-core`; browser-nya memakai Google Chrome yang sudah ada di laptop.
+2. Folder `server/` sudah `npm install` dan `server/.env` sudah terisi.
+
+## Menjalankan
+
+Nyalakan dulu tiga hal ini:
+
+| Yang dijalankan | Perintah | Alamat default |
+|---|---|---|
+| MySQL/MariaDB | XAMPP Control Panel → Start MySQL | port di `server/.env` |
+| Server API | `cd server && npm run dev` | http://localhost:5000 |
+| Aplikasi web | `cd client && npx expo start --web` | http://localhost:8081 |
+
+Lalu, dari folder `client/`:
+
+```
+npm run e2e -- --list          # daftar fitur
+npm run e2e -- meals           # satu fitur
+npm run e2e -- DUPL-08         # berdasarkan kode DUPL
+npm run e2e -- meals target    # beberapa fitur
+npm run e2e                    # semua fitur
+npm run e2e -- meals --docs    # screenshot langsung menimpa docs/screenshots
+```
+
+| Fitur | Butir DUPL | Isi |
+|---|---|---|
+| `auth` | DUPL-01 | Registrasi & login |
+| `navigasi` | DUPL-10 | Lonceng, profil, Feedback, tab |
+| `meals` | DUPL-03, 04, 06 | Catat, edit, hapus makanan; riwayat per tanggal & Calendar |
+| `target` | DUPL-07, 08 | Target kalori & nutrisi, target hidrasi & catat minum |
+| `ai` | DUPL-05, DUPL-07 no. 12 | Rekomendasi AI → Daily Meals. **Memanggil AI sungguhan** (perlu `OPENROUTER_API_KEY`, ±1–2 menit) |
+| `ingredients` | DUPL-09 | Bahan makanan |
+| `whitebox` | — | 15 jalur independen `validasiLog()` (`docs/whitebox.md`) lewat API |
+
+## Hasil
+
+- Di terminal tiap butir ditandai `OK` atau `BEDA`, lalu di akhir muncul ringkasan per fitur.
+- Detailnya disimpan di `e2e/hasil/<fitur>.json`, screenshot di `e2e/hasil/screenshots/`. Folder `hasil/` tidak ikut di-commit.
+- `BEDA` artinya hasil tidak sesuai harapan. Bisa karena bug, bisa juga karena tampilan sengaja diubah sehingga skripnya perlu disesuaikan. `DUPL-08_22` memang masih `BEDA`, karena itu bug yang sudah tercatat di `log-uji.md`.
+
+## Data yang dipakai
+
+- Skrip membuat **akun sementara** (`tes-…@example.com`) dan menghapusnya lagi setelah fitur selesai. Data akun lain tidak disentuh: skrip menolak menghapus email yang tidak berbentuk `tes-…@example.com`, sehingga akun demo yang juga memakai `@example.com` tetap aman.
+- Database yang dipakai adalah database di `server/.env`. Kalau tidak ingin menyentuh database utama, jalankan server dan skrip dengan database lain, misalnya salinan di port 3307:
+
+  ```
+  # terminal server
+  PORT=5055 DB_PORT=3307 npx tsx index.ts
+  # terminal client
+  EXPO_PUBLIC_API_URL=http://localhost:5055 npx expo start --web --port 8099
+  # terminal uji
+  E2E_APP=http://localhost:8099 E2E_API=http://localhost:5055 DB_PORT=3307 npm run e2e -- meals
+  ```
+
+  (Contoh di atas memakai sintaks Git Bash. Di PowerShell: `$env:DB_PORT=3307; npm run e2e -- meals`.)
+
+## Variabel lingkungan
+
+| Variabel | Default | Fungsi |
+|---|---|---|
+| `E2E_APP` | `http://localhost:8081` | Alamat aplikasi web |
+| `E2E_API` | `http://localhost:5000` | Alamat server API (harus sama dengan yang dipakai aplikasi) |
+| `E2E_SHOTS` | `e2e/hasil/screenshots` | Folder screenshot (`--docs` = `docs/screenshots`) |
+| `DB_PORT`, `DB_HOST`, … | dari `server/.env` | Menimpa koneksi database untuk pemeriksaan data |
+| `CHROME_PATH` | Chrome terpasang | Lokasi `chrome.exe` kalau tidak ditemukan otomatis |
+| `E2E_SIMPAN_AKUN=1` | — | Akun sementara tidak dihapus (untuk melihat datanya) |
+
+## Setelah memperbaiki UI
+
+1. Jalankan fitur yang terdampak, misalnya `npm run e2e -- meals`. Tambahkan `auth` atau `navigasi` sebagai pengaman.
+2. Kalau hasilnya sesuai, jalankan lagi dengan `--docs` untuk memperbarui screenshot di `docs/screenshots/`.
+3. Perbarui baris butir yang diuji ulang di `docs/log-uji.md`.
+
+Kalau tampilan sengaja diubah (teks tombol, placeholder, urutan elemen), sesuaikan pencarian elemen di `e2e/spesifikasi/<fitur>.js`. Fungsi bersama seperti `buka`, `shot`, `swipeLeft`, dan `akunBaru` ada di `e2e/lib/helper.js`.
