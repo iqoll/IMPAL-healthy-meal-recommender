@@ -1,0 +1,60 @@
+$ cd client && npm test -- --verbose
+
+> client@1.0.0 test
+> jest --verbose
+
+PASS Node models/__tests__/Ingredient.test.ts
+  constructor & getter
+    √ UT-01 data valid: semua getter mengembalikan nilai yang diberikan (8 ms)
+    √ UT-02 objek data asli diubah setelah dibuat: isi Ingredient tidak ikut berubah (1 ms)
+  quantityLabel
+    √ UT-03 jumlah 2 dan satuan kg -> "2 kg" (1 ms)
+    √ UT-04 satuan kosong (data lama) -> tanpa spasi di akhir (1 ms)
+  categoryLabel
+    √ UT-05 kategori Veggies -> "Veggies" (1 ms)
+    √ UT-06 kategori null (data lama) -> "No category" (1 ms)
+  addedLabel
+    √ UT-07 ditambahkan 25 Nov 2026 -> "Added 25 Nov" (29 ms)
+  emptyForm
+    √ UT-08 form kosong berisi nilai bawaan (1 ms)
+    √ UT-09 dua kali dipanggil -> objek terpisah (mengubah satu tidak mengubah yang lain) (1 ms)
+  toForm
+    √ UT-10 data valid -> isian form (jumlah menjadi teks) (1 ms)
+    √ UT-11 satuan lama "ikat" (tidak ada di pilihan) -> unit null agar pengguna memilih ulang (1 ms)
+  fromJSON
+    √ UT-12 JSON valid dari server -> Ingredient dengan tanggal lokal yang benar (2 ms)
+    √ UT-13 kategori tidak dikenal -> null
+    √ UT-14 jumlah bukan angka -> 0
+    √ UT-15 satuan null dan tanpa tanggal kedaluwarsa -> unit "" dan expiryDate null (1 ms)
+  toPayload
+    √ UT-16 data valid -> payload dengan tanggal "YYYY-MM-DD" waktu lokal (1 ms)
+    √ UT-17 tanggal 1 Januari (bulan & hari satu digit) -> "2027-01-01" (1 ms)
+    √ UT-18 tanpa tanggal kedaluwarsa -> expiryDate null (1 ms)
+  fromForm (validasi form)
+    √ UT-19 form valid (bahan baru) -> Ingredient: nama dirapikan, "1,5" menjadi 1.5, id & tanggal dibuat (1 ms)
+    √ UT-20 jumlah dibulatkan 2 desimal: "2.456" -> 2.46
+    √ UT-21 batas jumlah: "0.01" dan "100000" diterima (1 ms)
+    √ UT-22 mode edit -> id dan tanggal ditambahkan tetap milik data lama (1 ms)
+    √ UT-23 nama kosong / hanya spasi -> ditolak "Ingredient name is required" (1 ms)
+    √ UT-24 kategori belum dipilih -> ditolak "Choose a category" (1 ms)
+    √ UT-25 jumlah tidak valid "" -> ditolak "Must be 0.01–100000" (1 ms)
+    √ UT-25 jumlah tidak valid "0" -> ditolak "Must be 0.01–100000" (1 ms)
+    √ UT-25 jumlah tidak valid "-1" -> ditolak "Must be 0.01–100000" (1 ms)
+    √ UT-25 jumlah tidak valid "0.001" -> ditolak "Must be 0.01–100000"
+    √ UT-25 jumlah tidak valid "100001" -> ditolak "Must be 0.01–100000"
+    √ UT-25 jumlah tidak valid "abc" -> ditolak "Must be 0.01–100000" (1 ms)
+    √ UT-25 jumlah tidak valid "1,2,3" -> ditolak "Must be 0.01–100000"
+    √ UT-26 satuan belum dipilih -> ditolak "Choose a unit" (1 ms)
+    √ UT-27 form kosong -> semua kesalahan dilaporkan sekaligus (1 ms)
+  sort
+    √ UT-28 "Newest" -> yang terakhir ditambahkan di atas (1 ms)
+    √ UT-29 "Name A-Z" -> urut abjad (2 ms)
+    √ UT-30 "Expiring soon" -> kedaluwarsa paling dekat di atas; tanggal sama -> terbaru dulu; tanpa tanggal paling bawah
+    √ UT-31 daftar asli tidak ikut berubah urutannya
+    √ UT-32 daftar kosong -> daftar kosong (1 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       38 passed, 38 total
+Snapshots:   0 total
+Time:        1.338 s
+Ran all test suites.
