@@ -40,7 +40,7 @@ Catatan pembacaan:
 | Client (mobile) | Expo SDK 58 (`expo ~58.0.22`), React Native 0.88.1, React 19.3, Expo Router `~58.0.29`, TypeScript `~6.0.3`, `expo-secure-store` (sesi login), `@expo/vector-icons` |
 | Server (backend) | Node.js, Express `^5.2.1`, TypeScript, `tsx` (dev), `jsonwebtoken` (JWT), `bcryptjs` (hash password), `mysql2` |
 | Database | MySQL/MariaDB (XAMPP), database `maseh_db` |
-| AI | OpenRouter API, dipanggil dari `server/models/Sistem_AI.ts`. Nama model diatur di `server/.env` [PERLU DICEK] |
+| AI | OpenRouter API, dipanggil dari `server/models/Sistem_AI.ts` lewat `server/services/openrouter.ts`. `OPENROUTER_MODEL` di `server/.env` kosong (dicek 21 Des), jadi dipakai model default di kode: `meta/muse-ember-1.1:free` (utama) dan `nvidia/nemotron-3.5-super-vl:free` (cadangan bila model utama gagal). Default ini tidak berubah sejak commit `9fb4b9a` (13 Des). Model mana yang menjawab tiap permintaan tidak tercatat |
 
 ---
 
@@ -65,7 +65,7 @@ Catatan pembacaan:
 **Perangkat yang dipakai:**
 - Tidak ada HP fisik atau emulator Android/iOS. Semua pengujian UI dijalankan di **versi web aplikasi (React Native Web) di Chrome**, dengan ukuran layar seperti HP: **390×844**, **360×740**, dan **360×640** piksel.
 - Input memakai mouse, kecuali satu tes gestur geser yang juga memakai sentuhan (touch) emulasi Chrome.
-- Spesifikasi laptop pengembang: [PERLU DICEK].
+- Spesifikasi laptop pengembang (dicek 21 Des): ASUS VivoBook M3400QA, prosesor AMD Ryzen 5 5600H with Radeon Graphics, RAM 8 GB (7,41 GB terbaca oleh Windows), Windows 11 Home Single Language (10.0.26300).
 
 **Metode pengujian yang dilakukan:**
 1. **Black box lewat UI:** skrip Playwright membuka aplikasi web, mengisi form, menekan tombol, menggeser item, lalu memeriksa teks di layar dan mengambil tangkapan layar. Kondisi server mati disimulasikan dengan memblokir request API di browser.
