@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# hasil uji UI (screenshot & JSON) dari npm run e2e
+e2e/hasil/
