@@ -2,8 +2,8 @@
 // Personal Details pengguna yang sedang login.
 //   GET /api/profile  -> { status, profile }
 //   PUT /api/profile  -> body = profile, balasan { status, profile, user }
-// Data diambil dari 3 tabel: pengguna (nama, email, no_hp), profil (tinggi, berat),
-// dan kebutuhan_nutrisi (target kalori).
+// Data diambil dari 3 tabel: pengguna (nama, email, no_hp), profil (tinggi, berat, usia,
+// tujuan, level_aktivitas), dan kebutuhan_nutrisi (target kalori).
 
 import { Router, Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
@@ -17,6 +17,8 @@ router.use(wajibLogin);
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/; // sama dengan routes/auth.ts
 const PHONE_REGEX = /^\+?[0-9 ()-]{8,18}$/;                           // sama dengan models/PersonalDetails.ts di client
 
+type ActivityLevel = 'low' | 'medium' | 'high';
+
 interface ProfileData {
   fullName: string;
   email: string;
@@ -24,13 +26,36 @@ interface ProfileData {
   caloriesGoal: number | null; // kcal
   weightKg: number | null;
   heightCm: number | null;
+  age: number | null;                  // tahun
+  dietGoal: string | null;             // teks bebas, maks. 30 karakter (kolom profil.tujuan)
+  activityLevel: ActivityLevel | null;
+}
+
+// Usia, tujuan diet, dan level aktivitas boleh tidak dikirim (undefined) oleh klien versi lama;
+// nilainya di database kemudian tidak diubah.
+type ProfileInput = Omit<ProfileData, 'age' | 'dietGoal' | 'activityLevel'> &
+  Partial<Pick<ProfileData, 'age' | 'dietGoal' | 'activityLevel'>>;
+
+const DIET_GOAL_MAX = 30; // panjang kolom profil.tujuan
+
+// Level aktivitas disimpan dalam bahasa Indonesia, sama dengan data demo (mis. 'Ringan')
+const AKTIVITAS_KE_DB: Record<ActivityLevel, string> = { low: 'Ringan', medium: 'Sedang', high: 'Berat' };
+const LEVEL_AKTIVITAS = Object.keys(AKTIVITAS_KE_DB) as ActivityLevel[];
+
+function aktivitasDariDb(v: unknown): ActivityLevel | null {
+  const s = String(v ?? '').trim().toLowerCase();
+  if (['ringan', 'rendah', 'low'].includes(s)) return 'low';
+  if (['sedang', 'medium'].includes(s)) return 'medium';
+  if (['berat', 'tinggi', 'high'].includes(s)) return 'high';
+  return null;
 }
 
 const angkaAtauNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 async function bacaProfil(userId: number): Promise<ProfileData | null> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT p.nama, p.email, p.no_hp, pr.tinggi_cm, pr.berat_kg, k.target_kalori
+    `SELECT p.nama, p.email, p.no_hp, pr.tinggi_cm, pr.berat_kg, pr.usia, pr.tujuan, pr.level_aktivitas,
+            k.target_kalori
        FROM pengguna p
        LEFT JOIN profil pr ON pr.id_pengguna = p.id_pengguna
        LEFT JOIN kebutuhan_nutrisi k ON k.id_profil = pr.id_profil
@@ -47,6 +72,9 @@ async function bacaProfil(userId: number): Promise<ProfileData | null> {
     caloriesGoal: angkaAtauNull(r.target_kalori),
     weightKg: angkaAtauNull(r.berat_kg),
     heightCm: angkaAtauNull(r.tinggi_cm),
+    age: angkaAtauNull(r.usia),
+    dietGoal: r.tujuan || null,
+    activityLevel: aktivitasDariDb(r.level_aktivitas),
   };
 }
 
@@ -59,7 +87,7 @@ function angkaOpsional(v: unknown, min: number, max: number, desimal: number): n
   return Math.round(n * kali) / kali;
 }
 
-function validasi(body: any): { data: ProfileData } | { pesan: string } {
+function validasi(body: any): { data: ProfileInput } | { pesan: string } {
   const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const phoneRaw = typeof body?.phoneNumber === 'string' ? body.phoneNumber.trim() : '';
@@ -74,7 +102,28 @@ function validasi(body: any): { data: ProfileData } | { pesan: string } {
   if (weightKg === undefined) return { pesan: 'Berat badan harus 20–300 kg.' };
   if (heightCm === undefined) return { pesan: 'Tinggi badan harus 50–250 cm.' };
 
-  return { data: { fullName, email, phoneNumber: phoneRaw || null, caloriesGoal, weightKg, heightCm } };
+  const data: ProfileInput = { fullName, email, phoneNumber: phoneRaw || null, caloriesGoal, weightKg, heightCm };
+
+  if (body?.age !== undefined) {
+    const age = angkaOpsional(body.age, 10, 120, 0);
+    if (age === undefined || (age !== null && !Number.isInteger(Number(body.age)))) {
+      return { pesan: 'Usia harus bilangan bulat 10–120 tahun.' };
+    }
+    data.age = age;
+  }
+  if (body?.dietGoal !== undefined) {
+    if (body.dietGoal !== null && typeof body.dietGoal !== 'string') return { pesan: 'Tujuan diet tidak valid.' };
+    const dietGoal = (body.dietGoal ?? '').trim();
+    if (dietGoal.length > DIET_GOAL_MAX) return { pesan: `Tujuan diet maksimal ${DIET_GOAL_MAX} karakter.` };
+    data.dietGoal = dietGoal || null;
+  }
+  if (body?.activityLevel !== undefined) {
+    if (body.activityLevel === null || body.activityLevel === '') data.activityLevel = null;
+    else if (LEVEL_AKTIVITAS.includes(body.activityLevel)) data.activityLevel = body.activityLevel;
+    else return { pesan: 'Level aktivitas harus low, medium, atau high.' };
+  }
+
+  return { data };
 }
 
 router.get('/', async (_req: Request, res: Response) => {
@@ -108,6 +157,19 @@ router.put('/', async (req: Request, res: Response) => {
        ON DUPLICATE KEY UPDATE tinggi_cm = VALUES(tinggi_cm), berat_kg = VALUES(berat_kg)`,
       [userId, d.heightCm, d.weightKg],
     );
+    // Kolom yang tidak dikirim klien tidak diubah
+    const tambahan: [string, unknown][] = [];
+    if (d.age !== undefined) tambahan.push(['usia', d.age]);
+    if (d.dietGoal !== undefined) tambahan.push(['tujuan', d.dietGoal]);
+    if (d.activityLevel !== undefined) {
+      tambahan.push(['level_aktivitas', d.activityLevel === null ? null : AKTIVITAS_KE_DB[d.activityLevel]]);
+    }
+    if (tambahan.length > 0) {
+      await conn.query(
+        `UPDATE profil SET ${tambahan.map(([kolom]) => `${kolom} = ?`).join(', ')} WHERE id_pengguna = ?`,
+        [...tambahan.map(([, nilai]) => nilai), userId],
+      );
+    }
     const [profil] = await conn.query<RowDataPacket[]>('SELECT id_profil FROM profil WHERE id_pengguna = ?', [userId]);
     const idProfil = profil[0].id_profil;
 

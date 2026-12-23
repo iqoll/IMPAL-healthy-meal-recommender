@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { colors, fonts, globalStyles } from '@/styles/global';
@@ -27,6 +27,7 @@ import LogFoodSheet from '@/components/log-food/LogFoodSheet';
 import { SavedMealOption } from '@/components/log-food/MealOptionCard';
 import { NewMealFormData } from '@/components/log-food/NewMealForm';
 import EditCaloriesSheet, { NutritionTargets } from '@/shared/EditCaloriesSheet';
+import SuccessPopup from '@/shared/SuccessPopup';
 
 // Urutan & judul kelompok makanan yang ditampilkan
 const MEAL_GROUPS: { type: MealType; title: string }[] = [
@@ -140,7 +141,7 @@ export default function MealsScreen() {
     }
   };
 
-  const handleSubmitNewMeal = async (data: NewMealFormData, type: MealType) => {
+ const handleSubmitNewMeal = async (data: NewMealFormData, type: MealType) => {
     try {
       const { entry, savedMeal } = await logMeal({
         date: selectedDate,
@@ -157,9 +158,55 @@ export default function MealsScreen() {
           ...prev.filter((m) => m.name.toLowerCase() !== savedMeal.name.toLowerCase()),
         ]);
       }
+
+      // Tutup LogFoodSheet lalu beri jeda singkat agar transisi Modal tidak bentrok di iOS
+      setIsLogFoodVisible(false);
+      if (successTimer.current) clearTimeout(successTimer.current);
+      successTimer.current = setTimeout(() => {
+        setSuccessPopup({ visible: true, entry });
+      }, 300);
     } catch (e) {
       showError('Gagal menyimpan', errorText(e));
       throw e;
+    }
+  };
+  // ---------- Kartu sukses setelah "Add to Breakfast/Lunch/Dinner/Snack" ----------
+  const [successPopup, setSuccessPopup] = useState<{
+    visible: boolean;
+    entry: MealEntry | null;
+  }>({ visible: false, entry: null });
+  const [undoing, setUndoing] = useState(false);
+  const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (successTimer.current) clearTimeout(successTimer.current);
+    };
+  }, []);
+
+  const closeSuccessPopup = () =>
+    setSuccessPopup((prev) => ({ ...prev, visible: false }));
+
+  // Tombol Cancel membatalkan (menghapus) makanan yang baru saja ditambahkan ke daftar harian
+  const handleCancelAddedMeal = async () => {
+    const entry = successPopup.entry;
+    if (!entry || undoing) {
+      closeSuccessPopup();
+      return;
+    }
+
+    setUndoing(true);
+    try {
+      await deleteMealEntry(entry.id);
+      setDay((prev) =>
+        prev ? { ...prev, entries: prev.entries.filter((e) => e.id !== entry.id) } : prev,
+      );
+      unlinkMeal(entry.id);
+      closeSuccessPopup();
+    } catch (e) {
+      showError('Gagal membatalkan', errorText(e));
+    } finally {
+      setUndoing(false);
     }
   };
 
@@ -283,7 +330,16 @@ export default function MealsScreen() {
         onSave={handleSaveMeal}
         onDelete={handleDeleteMeal}
       />
+      <SuccessPopup
+        visible={successPopup.visible}
+        message="Your food is added to daily meals"
+        busy={undoing}
+        onClose={closeSuccessPopup}
+        onCancel={handleCancelAddedMeal}
+        onConfirm={closeSuccessPopup}
+      />
     </>
+
   );
 }
 
