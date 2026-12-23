@@ -3,22 +3,29 @@
 // Semua aturan data (format tampilan, validasi, konversi form <-> model) ada di sini,
 // jadi UI cukup memanggil method-nya dan tidak perlu tahu aturan bisnisnya.
 
-// Nomor HP, target kalori, berat, dan tinggi boleh kosong (akun baru belum mengisinya)
+export type ActivityLevel = 'low' | 'medium' | 'high';
+
+// Kolom selain nama & email boleh kosong (akun baru belum mengisinya)
 export interface PersonalDetailsData {
   fullName: string;
   email: string;
-  phoneNumber: string;          // '' = belum diisi
-  caloriesGoal: number | null;  // kcal
-  weightKg: number | null;      // kg
-  heightCm: number | null;      // cm
+  phoneNumber: string;                  // '' = belum diisi
+  age: number | null;                   // yrs
+  caloriesGoal: number | null;          // kcal
+  weightKg: number | null;              // kg
+  heightCm: number | null;              // cm
+  dietGoal: string;                     // '' = belum diisi
+  activityLevel: ActivityLevel | null;  // null = belum diisi
 }
 
 // Bentuk data dari / ke backend (GET & PUT /api/profile)
-export interface PersonalDetailsJSON extends Omit<PersonalDetailsData, 'phoneNumber'> {
+export interface PersonalDetailsJSON
+  extends Omit<PersonalDetailsData, 'phoneNumber' | 'dietGoal'> {
   phoneNumber: string | null;
+  dietGoal: string | null;
 }
 
-// Representasi data saat diedit di TextInput (semuanya string).
+// Representasi data saat diedit di form (semuanya string).
 export type PersonalDetailsForm = {
   [K in keyof PersonalDetailsData]: string;
 };
@@ -32,6 +39,16 @@ export type ValidationResult =
 export default class PersonalDetails {
   private static readonly EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   private static readonly PHONE_REGEX = /^\+?[0-9 ()-]{8,18}$/;
+  private static readonly VALID_ACTIVITY_LEVELS: readonly ActivityLevel[] = [
+    'low',
+    'medium',
+    'high',
+  ];
+  private static readonly ACTIVITY_LABELS: Record<ActivityLevel, string> = {
+    low: 'Low',
+    medium: 'Medium',
+    high: 'High',
+  };
 
   private readonly data: Readonly<PersonalDetailsData>;
 
@@ -43,16 +60,26 @@ export default class PersonalDetails {
   get fullName(): string { return this.data.fullName; }
   get email(): string { return this.data.email; }
   get phoneNumber(): string { return this.data.phoneNumber; }
+  get age(): number | null { return this.data.age; }
   get caloriesGoal(): number | null { return this.data.caloriesGoal; }
   get weightKg(): number | null { return this.data.weightKg; }
   get heightCm(): number | null { return this.data.heightCm; }
+  get dietGoal(): string { return this.data.dietGoal; }
+  get activityLevel(): ActivityLevel | null { return this.data.activityLevel; }
 
   // ---------- Format tampilan ----------
   private static readonly EMPTY_LABEL = '-';
   get phoneLabel(): string { return this.phoneNumber || PersonalDetails.EMPTY_LABEL; }
+  get ageLabel(): string { return this.age === null ? PersonalDetails.EMPTY_LABEL : `${this.age} yrs`; }
   get caloriesGoalLabel(): string { return this.caloriesGoal === null ? PersonalDetails.EMPTY_LABEL : `${this.caloriesGoal} kcal`; }
   get weightLabel(): string { return this.weightKg === null ? PersonalDetails.EMPTY_LABEL : `${this.weightKg}kg`; }
   get heightLabel(): string { return this.heightCm === null ? PersonalDetails.EMPTY_LABEL : `${this.heightCm}cm`; }
+  get dietGoalLabel(): string { return this.dietGoal || PersonalDetails.EMPTY_LABEL; }
+  get activityLevelLabel(): string {
+    return this.activityLevel === null
+      ? PersonalDetails.EMPTY_LABEL
+      : PersonalDetails.ACTIVITY_LABELS[this.activityLevel];
+  }
 
   // ---------- Immutable update ----------
   with(changes: Partial<PersonalDetailsData>): PersonalDetails {
@@ -65,18 +92,34 @@ export default class PersonalDetails {
       fullName: this.fullName,
       email: this.email,
       phoneNumber: this.phoneNumber,
+      age: this.age === null ? '' : String(this.age),
       caloriesGoal: this.caloriesGoal === null ? '' : String(this.caloriesGoal),
       weightKg: this.weightKg === null ? '' : String(this.weightKg),
       heightCm: this.heightCm === null ? '' : String(this.heightCm),
+      dietGoal: this.dietGoal,
+      activityLevel: this.activityLevel ?? '',
     };
   }
 
   toJSON(): PersonalDetailsJSON {
-    return { ...this.data, phoneNumber: this.phoneNumber || null };
+    return {
+      ...this.data,
+      phoneNumber: this.phoneNumber || null,
+      dietGoal: this.dietGoal || null,
+    };
   }
 
   static fromJSON(json: PersonalDetailsJSON): PersonalDetails {
-    return new PersonalDetails({ ...json, phoneNumber: json.phoneNumber ?? '' });
+    return new PersonalDetails({
+      ...json,
+      phoneNumber: json.phoneNumber ?? '',
+      age: json.age ?? null,
+      caloriesGoal: json.caloriesGoal ?? null,
+      weightKg: json.weightKg ?? null,
+      heightCm: json.heightCm ?? null,
+      dietGoal: json.dietGoal ?? '',
+      activityLevel: json.activityLevel ?? null,
+    });
   }
 
   // Validasi form lalu bangun objek PersonalDetails baru kalau valid.
@@ -86,17 +129,43 @@ export default class PersonalDetails {
     const fullName = form.fullName.trim();
     const email = form.email.trim();
     const phoneNumber = form.phoneNumber.trim();
+    const age = PersonalDetails.parseNumber(form.age);
     const caloriesGoal = PersonalDetails.parseNumber(form.caloriesGoal);
     const weightKg = PersonalDetails.parseNumber(form.weightKg);
     const heightCm = PersonalDetails.parseNumber(form.heightCm);
+    const dietGoal = form.dietGoal.trim();
+    const rawActivity = form.activityLevel.trim();
 
     if (!fullName) errors.fullName = 'Full name is required';
     if (!PersonalDetails.EMAIL_REGEX.test(email)) errors.email = 'Invalid email address';
+
     // Kolom selain nama & email boleh dikosongkan
-    if (phoneNumber && !PersonalDetails.PHONE_REGEX.test(phoneNumber)) errors.phoneNumber = 'Invalid phone number';
-    if (!PersonalDetails.emptyOrInRange(caloriesGoal, 500, 10000)) errors.caloriesGoal = 'Must be 500–10000 kcal';
-    if (!PersonalDetails.emptyOrInRange(weightKg, 20, 300)) errors.weightKg = 'Must be 20–300 kg';
-    if (!PersonalDetails.emptyOrInRange(heightCm, 50, 250)) errors.heightCm = 'Must be 50–250 cm';
+    if (phoneNumber && !PersonalDetails.PHONE_REGEX.test(phoneNumber)) {
+      errors.phoneNumber = 'Invalid phone number';
+    }
+    if (age !== null && (!Number.isInteger(age) || age < 10 || age > 120)) {
+      errors.age = 'Must be 10–120 yrs';
+    }
+    if (!PersonalDetails.emptyOrInRange(caloriesGoal, 500, 10000)) {
+      errors.caloriesGoal = 'Must be 500–10000 kcal';
+    }
+    if (!PersonalDetails.emptyOrInRange(weightKg, 20, 300)) {
+      errors.weightKg = 'Must be 20–300 kg';
+    }
+    if (!PersonalDetails.emptyOrInRange(heightCm, 50, 250)) {
+      errors.heightCm = 'Must be 50–250 cm';
+    }
+    if (dietGoal.length > 100) {
+      errors.dietGoal = 'Max 100 characters';
+    }
+
+    const activityLevel = rawActivity === '' ? null : (rawActivity as ActivityLevel);
+    if (
+      activityLevel !== null &&
+      !PersonalDetails.VALID_ACTIVITY_LEVELS.includes(activityLevel)
+    ) {
+      errors.activityLevel = 'Invalid activity level';
+    }
 
     if (Object.keys(errors).length > 0) {
       return { details: null, errors };
@@ -107,9 +176,12 @@ export default class PersonalDetails {
         fullName,
         email,
         phoneNumber,
+        age,
         caloriesGoal: caloriesGoal === null ? null : Math.round(caloriesGoal),
         weightKg,
         heightCm,
+        dietGoal,
+        activityLevel,
       }),
       errors: null,
     };
