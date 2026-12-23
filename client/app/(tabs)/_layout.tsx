@@ -3,7 +3,6 @@ import { Tabs, useRouter } from 'expo-router';
 import FloatingTabBar from '@/components/FloatingTabBar';
 import MainHeader from '@/shared/MainHeader';
 import { MealsProvider } from '@/contexts/MealsContext';
-import { showMessage } from '@/utils/confirm';
 
 export default function TabLayout() {
   const router = useRouter();
@@ -19,7 +18,7 @@ export default function TabLayout() {
           header: () => (
             <MainHeader
               onProfilePress={() => router.push('/profile')}
-              onNotificationPress={() => showMessage('Notifications', 'Fitur notifikasi belum tersedia.')}
+              onNotificationPress={() => router.push('/notification')}
             />
           ),
         }}
