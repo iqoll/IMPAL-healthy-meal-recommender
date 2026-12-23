@@ -155,8 +155,9 @@ export default class PersonalDetails {
     if (!PersonalDetails.emptyOrInRange(heightCm, 50, 250)) {
       errors.heightCm = 'Must be 50–250 cm';
     }
-    if (dietGoal.length > 100) {
-      errors.dietGoal = 'Max 100 characters';
+    // Sama dengan panjang kolom profil.tujuan di database
+    if (dietGoal.length > 30) {
+      errors.dietGoal = 'Max 30 characters';
     }
 
     const activityLevel = rawActivity === '' ? null : (rawActivity as ActivityLevel);
