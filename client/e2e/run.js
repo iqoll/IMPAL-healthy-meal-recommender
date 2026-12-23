@@ -10,6 +10,7 @@ const path = require('path');
 const FITUR = {
   auth: { dupl: ['DUPL-01'], ket: 'Registrasi & login' },
   navigasi: { dupl: ['DUPL-10'], ket: 'Navigasi header, profil, tab' },
+  profil: { dupl: [], ket: 'Personal Details: Age, Diet Goal, Activity Level' },
   meals: { dupl: ['DUPL-03', 'DUPL-04', 'DUPL-06'], ket: 'Catat, edit, hapus makanan; riwayat & Calendar' },
   target: { dupl: ['DUPL-07', 'DUPL-08'], ket: 'Target kalori & nutrisi, target hidrasi' },
   ai: { dupl: ['DUPL-05'], ket: 'Rekomendasi AI -> Daily Meals, + DUPL-07 no. 12 (memakai AI sungguhan)' },

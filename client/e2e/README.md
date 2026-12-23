@@ -31,7 +31,8 @@ npm run e2e -- meals --docs    # screenshot langsung menimpa docs/screenshots
 | Fitur | Butir DUPL | Isi |
 |---|---|---|
 | `auth` | DUPL-01 | Registrasi & login |
-| `navigasi` | DUPL-10 | Lonceng, profil, Feedback, tab |
+| `navigasi` | DUPL-10 | Lonceng (Notification), profil, Feedback, tab |
+| `profil` | — | Personal Details: Age, Diet Goal, Activity Level (validasi, simpan, muat ulang, kosongkan) |
 | `meals` | DUPL-03, 04, 06 | Catat, edit, hapus makanan; riwayat per tanggal & Calendar |
 | `target` | DUPL-07, 08 | Target kalori & nutrisi, target hidrasi & catat minum |
 | `ai` | DUPL-05, DUPL-07 no. 12 | Rekomendasi AI → Daily Meals. **Memanggil AI sungguhan** (perlu `OPENROUTER_API_KEY`, ±1–2 menit) |
