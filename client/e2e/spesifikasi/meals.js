@@ -10,6 +10,9 @@ module.exports = async (h) => {
   const openLog = async () => { await T('Log Meals').first().click(); await T('My meals').waitFor(); await wait(800); };
   const isiBaru = async (v) => { const f = s.V(p.locator('input')); for (let k = 0; k < v.length; k++) await f.nth(k).fill(v[k]); return f; };
   const tutup = async () => { await p.mouse.click(195, 60); await wait(900); };
+  // Setelah "Add to …" dari form makanan baru muncul kartu sukses (OK / Cancel)
+  const POPUP = 'Your food is added to daily meals';
+  const popupOk = async () => { await T(POPUP).waitFor(); await wait(400); await T('OK').click(); await T(POPUP).waitFor({ state: 'detached' }).catch(() => {}); await wait(500); };
 
   // ---------- DUPL-03
   await p.goto(h.APP + '/meals', { timeout: 200000 }); await T('No meals logged for this day yet.').waitFor({ timeout: 150000 }); await wait(800);
@@ -20,8 +23,10 @@ module.exports = async (h) => {
   s.offline = true; s.dlg = ''; await T('Add to Lunch').click(); await wait(1000);
   h.ok('DUPL-03_09', 'Add to Lunch saat server mati', /Gagal/.test(s.dlg) && await f.nth(0).inputValue() === 'Tes Bubur', s.dlg + ' | nama: ' + await f.nth(0).inputValue());
   await s.shotDlg('DUPL-03_09'); s.offline = false;
-  await T('Add to Lunch').click(); await s.items('Tes Bubur').waitFor(); await wait(800);
-  h.ok('DUPL-03_02', 'tersimpan 400 Kcal', await s.items('Tes Bubur').filter({ hasText: '400' }).count() === 1, 'DB: ' + rows()); await s.shot('DUPL-03_02');
+  await T('Add to Lunch').click(); await T(POPUP).waitFor(); await wait(800);
+  h.ok('DUPL-03_02', 'tersimpan 400 Kcal + kartu sukses', await s.items('Tes Bubur').filter({ hasText: '400' }).count() === 1 && await T(POPUP).count() === 1, 'DB: ' + rows()); await s.shot('DUPL-03_02');
+  await popupOk();
+  h.ok('DUPL-03_02b', 'OK di kartu sukses -> kartu tertutup, makanan tetap', await T(POPUP).count() === 0 && await s.items('Tes Bubur').count() === 1); await s.shot('DUPL-03_02b');
 
   await openLog(); await T('Breakfast').last().click(); await wait(400);
   const plus = async () => { const bx = await p.getByText('200 Kcal / Portion').locator('xpath=../..').locator('[tabindex="0"]').last().boundingBox(); return bx; };
@@ -79,7 +84,7 @@ module.exports = async (h) => {
   h.ok('DUPL-04_05', 'edit nama/kalori/waktu -> pindah ke Dinner', iB > iD && iD > -1, `KCAL LEFT: ${left0} -> ${left1} | DB: ${rows()}`); await s.shot('DUPL-04_05');
 
   await openLog(); await T('Snack').last().click(); await T('Add new meals').click(); await wait(800);
-  await isiBaru(['Soto Test', '300', '2', '15', '20.5', '8']); await T('Add to Snack').click(); await s.items('Soto Test').waitFor(); await wait(800);
+  await isiBaru(['Soto Test', '300', '2', '15', '20.5', '8']); await T('Add to Snack').click(); await popupOk(); await s.items('Soto Test').waitFor(); await wait(800);
   const soto = (await s.items('Soto Test').innerText()).replace(/\s+/g, ' ');
   await s.items('Soto Test').click(); await wait(800); v = await nilai();
   h.ok('DUPL-04_08', 'Soto Test 300 x 2 porsi: item & form edit', true, `item: "${soto}" | form: ${v}`); await s.shot('DUPL-04_08'); await tutup();
@@ -106,7 +111,7 @@ module.exports = async (h) => {
   await L('Previous day').click(); await T('No meals logged for this day yet.').waitFor(); await wait(800);
   h.ok('DUPL-06_01', 'Previous day -> kosong', true); await s.shot('DUPL-06_01');
   await openLog(); await T('Lunch').last().click(); await T('Add new meals').click(); await wait(800);
-  await isiBaru(['Bakso', '350', '1', '', '', '']); await T('Add to Lunch').click(); await s.items('Bakso').waitFor(); await wait(800); await s.shot('DUPL-06_02b');
+  await isiBaru(['Bakso', '350', '1', '', '', '']); await T('Add to Lunch').click(); await popupOk(); await s.items('Bakso').waitFor(); await wait(800); await s.shot('DUPL-06_02b');
   await L('Next day').click(); await wait(2000);
   h.ok('DUPL-06_02', 'Bakso hanya di hari kemarin', await s.items('Bakso').count() === 0 && await s.items('Banana Split').count() === 1, 'DB: ' + rows()); await s.shot('DUPL-06_02');
 
@@ -114,7 +119,17 @@ module.exports = async (h) => {
   await L(tgl).waitFor({ timeout: 60000 }); await wait(800); await L(tgl).click(); await T('Menu Details').waitFor(); await wait(1500);
   const pop = await s.body();
   h.ok('DUPL-06_03', `Calendar -> ${tgl} -> Menu Details`, pop.includes('Tes Bubur') && pop.includes('Banana Split'), pop.slice(pop.indexOf('Menu Details'), pop.indexOf('Menu Details') + 200)); await s.shot('DUPL-06_03');
-  await T('Done').click(); await wait(700); await s.b.close();
+  await T('Done').click(); await wait(700);
+
+  // ---------- Kartu sukses: Cancel membatalkan makanan yang baru ditambahkan
+  await s.go('Meals'); await T('My meals of the day').waitFor({ timeout: 60000 }); await wait(800);
+  await openLog(); await T('Snack').last().click(); await T('Add new meals').click(); await wait(800);
+  await isiBaru(['Tes Batal', '123', '1', '', '', '']); await T('Add to Snack').click(); await T(POPUP).waitFor(); await wait(800);
+  const adaDulu = await s.items('Tes Batal').count();
+  await T('Cancel').last().click(); await T(POPUP).waitFor({ state: 'detached' }).catch(() => {}); await wait(1200);
+  const logBatal = h.db(`select count(*) n from log_kalender l join menu_makanan m using(id_menu) where l.id_pengguna=${sesi.user.id} and m.nama_menu='Tes Batal'`)[0].n;
+  h.ok('DUPL-03_02c', 'Cancel di kartu sukses -> makanan batal ditambahkan', adaDulu === 1 && await s.items('Tes Batal').count() === 0 && Number(logBatal) === 0, `sebelum Cancel: ${adaDulu} item, sesudah: ${await s.items('Tes Batal').count()}, log di DB: ${logBatal}`); await s.shot('DUPL-03_02c');
+  await s.b.close();
 
   // ---------- DUPL-04 no. 19 (layar 360x740)
   await dupl04no19(h);

@@ -62,6 +62,7 @@ export default function RootLayout() {
           {/* Profile di luar (tabs) agar tidak muncul di bottom nav; tetap bisa dibuka lewat router.push('/profile') */}
           <Stack.Screen name="profile" options={{ headerShown: false }} />
           <Stack.Screen name="feedback" options={{ headerShown: false }} />
+          <Stack.Screen name="notification" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
