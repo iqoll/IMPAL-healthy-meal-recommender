@@ -19,6 +19,8 @@ export default class ProfileHeader extends Component<ProfileHeaderProps> {
             style={styles.backButton}
             onPress={onBackPress}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
             <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
           </TouchableOpacity>
