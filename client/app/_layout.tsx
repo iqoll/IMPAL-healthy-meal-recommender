@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { loadSession, useSession } from '@/services/session';
+import AppSplash from '@/components/AppSplash';
 import {
   useFonts,
   PlusJakartaSans_400Regular,
@@ -16,6 +16,9 @@ import {
 
 // Mencegah splash screen tertutup otomatis sebelum font selesai dimuat
 SplashScreen.preventAutoHideAsync();
+
+// Lama minimal splash screen ditampilkan (milidetik)
+const SPLASH_DURATION = 1500;
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -33,20 +36,17 @@ export default function RootLayout() {
     loadSession();
   }, []);
 
-  const ready = fontsLoaded && sessionLoaded;
+  const [minTimeDone, setMinTimeDone] = useState(false);
   useEffect(() => {
-    if (ready) {
-      SplashScreen.hideAsync();
-    }
-  }, [ready]);
+    const timer = setTimeout(() => setMinTimeDone(true), SPLASH_DURATION);
+    return () => clearTimeout(timer);
+  }, []);
 
-  // Tampilkan loading screen sementara font & sesi sedang dimuat di latar belakang
+  const ready = fontsLoaded && sessionLoaded && minTimeDone;
+
+  // Splash bawaan ditutup begitu splash MASEH sudah tergambar di layar
   if (!ready) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fbfaf2' }}>
-        <ActivityIndicator size="large" color="#FF6418" />
-      </View>
-    );
+    return <AppSplash onLayout={() => SplashScreen.hideAsync()} />;
   }
 
   return (
