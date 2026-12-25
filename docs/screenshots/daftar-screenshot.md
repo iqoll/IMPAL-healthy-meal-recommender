@@ -1,16 +1,18 @@
 # Daftar Screenshot Pengujian MASEH
 
-Semua screenshot diambil pada 21 Desember 2026 pukul 06.48–06.57 WIB, dengan cara berikut:
+Semua screenshot diambil pada 25 Desember 2026 pukul 10.18–10.36 WIB, dengan cara berikut:
 - Butir uji dijalankan ulang secara otomatis di versi web aplikasi (Chrome, Playwright).
-- Kode yang diuji adalah `main` (`00bc9e3`).
+- Kode yang diuji adalah `main` (`cffa5df`), yaitu setelah halaman Notification, Personal Details, kartu sukses, dan tombol Recipe di Chat AI digabung (PR #5–#7).
 - Ukuran layar 390×844 piksel, kecuali jika disebut lain.
 - Setiap screenshot diambil **setelah** aksi, saat hasilnya terlihat di layar.
+- Uji AI (DUPL-05 dan DUPL-07 no. 12) dijalankan dua kali karena jawaban AI berbeda di tiap percobaan. Screenshot DUPL-05 berasal dari percobaan 1 (10.28–10.33), kecuali `DUPL-05_10b` dan `DUPL-05_11b`. Kedua file itu dan `DUPL-07_12` berasal dari percobaan 2 (10.34–10.36).
+- Screenshot ini menggantikan screenshot uji ulang 21 Des (06.48–06.57, kode `00bc9e3`).
 
 Detail butir uji ada di [../log-uji.md](../log-uji.md).
 
 **Tentang kotak dialog.** Di versi web, pesan aplikasi muncul sebagai dialog bawaan browser (`alert`/`confirm`), dan dialog seperti itu tidak ikut tertangkap screenshot. Untuk butir yang hasilnya berupa dialog, skrip uji menangkap teks dialog persis seperti yang muncul, lalu menggambarnya ulang sebagai kotak di tengah layar sebelum screenshot diambil. Kotak itu diberi label kecil "[dialog browser, digambar ulang oleh skrip uji]". Kolom Keterangan menandai screenshot jenis ini dengan **(dialog digambar ulang)**.
 
-**Nama dengan akhiran huruf** (misalnya `_14b`) adalah screenshot tambahan untuk butir yang sama, yaitu langkah kedua dari butir itu.
+**Nama dengan akhiran huruf** (misalnya `_14b`) adalah screenshot tambahan untuk butir yang sama, yaitu langkah kedua dari butir itu. Pengecualian: `DUPL-05_10b` dan `DUPL-05_11b` adalah butir yang sama pada percobaan kedua uji AI.
 
 | Nama File | Butir Uji | Keterangan |
 |---|---|---|
@@ -24,13 +26,15 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-01_08.png | DUPL-01 no. 8 | Register dengan email yang sudah terdaftar: "Gagal Registrasi / Email sudah terdaftar." **(dialog digambar ulang)** |
 | DUPL-01_09.png | DUPL-01 no. 9 | Login dengan password salah: "Gagal Login / Email atau password salah.", tetap di Login **(dialog digambar ulang)** |
 | DUPL-03_01.png | DUPL-03 no. 1 | Meals akun baru: "No meals logged for this day yet." |
-| DUPL-03_02.png | DUPL-03 no. 2 | "Tes Bubur" 200 kkal × 2 porsi tersimpan sebagai item 400 Kcal di LUNCH |
+| DUPL-03_02.png | DUPL-03 no. 2 | Setelah Add to Lunch: kartu sukses "Your food is added to daily meals" (Cancel / OK). Di belakangnya "Tes Bubur" 200 kkal × 2 porsi tersimpan sebagai item 400 Kcal di LUNCH |
+| DUPL-03_02b.png | DUPL-03 no. 2 | Setelah OK di kartu sukses: kartu tertutup, item Tes Bubur 400 Kcal tetap di LUNCH (KCAL LEFT 1.600) |
 | DUPL-03_03.png | DUPL-03 no. 3 | Setelah "+" pada "Tes Bubur" di My meals (Breakfast): dua item Tes Bubur |
 | DUPL-03_08.png | DUPL-03 no. 8 | Setelah halaman dimuat ulang: ketiga item Tes Bubur tetap ada |
 | DUPL-03_09.png | DUPL-03 no. 9 | Add to Lunch saat server mati: "Gagal menyimpan / Gagal terhubung ke server…", form dan isian tetap **(dialog digambar ulang)** |
 | DUPL-03_10.png | DUPL-03 no. 10 | "+" ditekan dua kali cepat (Dinner): hanya bertambah satu item (total 3) |
 | DUPL-03_14.png | DUPL-03 no. 14 | Meals dibuka saat server mati: pesan "Gagal terhubung ke server. Pastikan backend aktif." dan tombol "Try again" |
 | DUPL-03_14b.png | DUPL-03 no. 14 | Setelah server hidup dan "Try again" ditekan: data tampil lagi |
+| DUPL-03_15.png | DUPL-03 no. 15 | "Tes Batal" 123 kkal ditambahkan ke Snack, lalu Cancel di kartu sukses: "Tes Batal" tidak ada di daftar (tersisa Tes Bubur 450 Kcal dan Banana Split). Tombol Edit/Delete yang terlihat di baris Banana Split tidak terkait butir ini |
 | DUPL-04_01.png | DUPL-04 no. 1 | Form Edit Meal untuk item 400 Kcal: Calories 200, Portion 2 (nilai per porsi) |
 | DUPL-04_02.png | DUPL-04 no. 2 | Setelah Calories 300 dan Portion "1,5" disimpan: item menjadi 450 Kcal, item lain tetap 200 Kcal |
 | DUPL-04_03.png | DUPL-04 no. 3 | Setelah geser kiri → Delete → OK: item Tes Bubur 200 Kcal di DINNER hilang |
@@ -48,28 +52,36 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-04_18b.png | DUPL-04 no. 18 | Delete lagi lalu OK: Soto Test hilang, KCAL LEFT 1.310 |
 | DUPL-04_19.png | DUPL-04 no. 19 | Layar 360×740, setelah Bakso, Watermelon, dan Egg Benedict dihapus berurutan: tersisa Banana dan Nasi Goreng |
 | DUPL-04_20.png | DUPL-04 no. 20 | Delete saat server mati: "Gagal menghapus / Gagal terhubung ke server…", item Banana Split tetap **(dialog digambar ulang)** |
-| DUPL-05_01.png | DUPL-05 no. 1 | Chat AI: kartu resep "Ayam Panggang Madu dengan Tempe dan Sayuran" 420 kkal dengan tombol "Add to Daily Meals" |
-| DUPL-05_02.png | DUPL-05 no. 2 | Setelah "Add to Daily Meals": pindah ke Meals hari ini (Today), menu AI tampil di DINNER |
-| DUPL-05_03.png | DUPL-05 no. 3 | Setelah "Added to Daily Meals" ditekan lagi: tetap satu item menu AI |
+| DUPL-05_01.png | DUPL-05 no. 1 | Chat AI: kartu menu "Ikan salmon panggang dengan quinoa dan brokoli" 450 kkal, protein 30 g, dengan tombol "Add to Daily Meals" dan "Recipe" |
+| DUPL-05_02.png | DUPL-05 no. 2 | Setelah "Add to Daily Meals": tetap di Chat, kartu sukses "Your food is added to daily meals" (Cancel / OK) muncul, dan tombol di kartu menu menjadi "Added to Daily Meals" |
+| DUPL-05_02b.png | DUPL-05 no. 2 | Setelah OK: kartu sukses tertutup, tetap di Chat, tombol "Added to Daily Meals" |
+| DUPL-05_03.png | DUPL-05 no. 3 | Setelah "Added to Daily Meals" ditekan lagi: tetap di Chat dan kartu sukses tidak muncul lagi (total 1 request POST) |
 | DUPL-05_04.png | DUPL-05 no. 4 | Setelah menu AI dihapus di Meals, kembali ke Chat: tombol kembali "Add to Daily Meals" |
-| DUPL-05_05.png | DUPL-05 no. 5 | Form edit menu AI: nama dan makro sama dengan rekomendasi AI (420 kkal, 32 / 35 / 15 g) |
+| DUPL-05_05.png | DUPL-05 no. 5 | Form edit menu AI: nama dan makro sama dengan rekomendasi AI (450 kkal, Portion 1, 30 / 35 / 18 g, Dinner) |
 | DUPL-05_06.png | DUPL-05 no. 6 | "Add to Daily Meals" saat server mati: "Gagal menyimpan / Gagal terhubung ke server…", tetap di Chat **(dialog digambar ulang)** |
+| DUPL-05_07.png | DUPL-05 no. 7 | Kembali ke Meals lewat tombol kembali di Chat: "25 December 2026" (hari uji), menu AI 450 Kcal di DINNER, KCAL LEFT 1.550 |
+| DUPL-05_08.png | DUPL-05 no. 8 | Setelah "Add to Daily Meals" lalu Cancel di kartu sukses: tetap di Chat, tombol kembali "Add to Daily Meals" |
+| DUPL-05_09.png | DUPL-05 no. 9 | Setelah tombol Recipe: kolom pesan berisi "Berikan resep untuk membuat "Ikan salmon panggang dengan quinoa dan brokoli" …" |
+| DUPL-05_10.png | DUPL-05 no. 10 | Percobaan 1: permintaan resep terkirim otomatis, tetapi balasannya "Terjadi kesalahan pada sistem, coba lagi nanti." (jawaban AI terpotong, bug no. 13). Butir ini **Ditolak** pada percobaan 1 |
+| DUPL-05_10b.png | DUPL-05 no. 10 | Percobaan 2: permintaan resep "Dada Ayam Panggang Tempe & Brokoli" terkirim otomatis, balasan diawali "Bahan:" di bawah layar. Daftar chat tidak bergulir sampai akhir (bug no. 12) |
+| DUPL-05_11.png | DUPL-05 no. 11 | Percobaan 1: "Buatkan dinner" dijawab "Ayam dada panggang dengan kentang rebus dan kacang hijau". Kartu menunya ada di bawah layar dan tidak terlihat karena daftar chat tidak bergulir (bug no. 12) |
+| DUPL-05_11b.png | DUPL-05 no. 11 | Percobaan 2: balasan resep lengkap (Bahan dan Cara membuat), lalu "Buatkan dinner" dijawab teks "recipe: Ikan Salmon Panggang Kentang & Asparagus" dan "proteinTarget: 30 gram", tanpa kartu menu (bug no. 11). Butir ini **Ditolak** pada percobaan 2 |
 | DUPL-06_01.png | DUPL-06 no. 1 | Meals hari kemarin (Previous day): "No meals logged for this day yet." |
 | DUPL-06_02.png | DUPL-06 no. 2 | Setelah Next day: hari ini tanpa "Bakso" |
 | DUPL-06_02b.png | DUPL-06 no. 2 | Hari kemarin setelah "Bakso" 350 kkal dicatat |
-| DUPL-06_03.png | DUPL-06 no. 3 | Calendar → 21 Dec 2026: popup Menu Details berisi Tes Bubur dan Banana Split |
+| DUPL-06_03.png | DUPL-06 no. 3 | Calendar → 25 Dec 2026: popup Menu Details 690 kkal berisi Tes Bubur (LUNCH, 450 kcal) dan Banana Split (DINNER, 240 kcal) |
 | DUPL-07_01.png | DUPL-07 no. 1 | Form "Edit Calories & Nutrients" dari ring kalori Home: 2000 / 75 / 300 / 56 |
 | DUPL-07_02.png | DUPL-07 no. 2 | Setelah + kalori dua kali: 2100 / 79 / 315 / 58 |
 | DUPL-07_03a.png | DUPL-07 no. 3 | Saat Save ditekan dua kali cepat: tombol berubah "Saving..." |
 | DUPL-07_03.png | DUPL-07 no. 3 | Setelah tersimpan: form tertutup, Home menampilkan "/2100 Kcal" |
 | DUPL-07_04.png | DUPL-07 no. 4 | Meals setelah Protein +10 g disimpan: "/2138 Kcal" dan Protein "/89 g" |
 | DUPL-07_05.png | DUPL-07 no. 5 | Personal Details: Calories Goal 2138 kcal |
-| DUPL-07_12.png | DUPL-07 no. 12 | Akun dengan target protein 150 g: kartu resep makan malam "48g / 45g" |
+| DUPL-07_12.png | DUPL-07 no. 12 | Percobaan 2, akun dengan target protein 150 g: kartu "Dada ayam panggang, kentang rebus, dan brokoli" 720 kkal, protein 48 g. Baris target "48g / 45g" terpotong di bawah layar; nilainya dibaca skrip dari teks halaman |
 | DUPL-07_13.png | DUPL-07 no. 13 | Form dibuka lagi setelah protein diubah lalu ditutup tanpa Save: tetap 2100 / 79 / 315 / 58 |
 | DUPL-07_14.png | DUPL-07 no. 14 | Save saat server mati: "Gagal menyimpan / Gagal terhubung ke server…", isian 2100 tetap **(dialog digambar ulang)** |
 | DUPL-07_15.png | DUPL-07 no. 15 | Server mati sejak halaman dibuka, ring kalori diketuk: "Target kalori / Gagal terhubung ke server…", form tidak terbuka **(dialog digambar ulang)** |
 | DUPL-07_15b.png | DUPL-07 no. 15 | Setelah server hidup: form terbuka dengan 2138 / 89 / 315 / 58 |
-| DUPL-07_19.png | DUPL-07 no. 19 | Salinan DUPL-05_01.png (gambar yang sama). Akun dengan target bawaan (protein 75 g) mendapat kartu "32g / 30g", bukan 23 g. Butir ini **Ditolak** |
+| DUPL-07_19.png | DUPL-07 no. 19 | Salinan DUPL-05_01.png (gambar yang sama). Akun dengan target bawaan (protein 75 g) mendapat kartu "30g / 30g", bukan target 23 g. Butir ini **Ditolak** |
 | DUPL-08_01.png | DUPL-08 no. 1 | Form "Edit Hydration Target": 2000 |
 | DUPL-08_02.png | DUPL-08 no. 2 | Setelah + sekali: 2250 |
 | DUPL-08_03.png | DUPL-08 no. 3 | Setelah − dua kali: 1750 |
@@ -94,10 +106,17 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-09_02.png | DUPL-09 no. 2 | Setelah Delete → OK: "Tes Bayam" hilang dari daftar |
 | DUPL-09_03.png | DUPL-09 no. 3 | Baris "Tes Bayam" digeser ke kiri: tombol Edit dan Delete muncul |
 | DUPL-09_04.png | DUPL-09 no. 4 | Simpan tanpa kategori: pesan "Choose a category", bahan tidak tersimpan |
-| DUPL-10_01.png | DUPL-10 no. 1 | Ikon lonceng: "Notifications / Fitur notifikasi belum tersedia.", tetap di Home **(dialog digambar ulang)** |
+| DUPL-10_01.png | DUPL-10 no. 1 | Ikon lonceng: halaman Notification, chip All aktif (oranye), "No notifications yet" |
+| DUPL-10_01b.png | DUPL-10 no. 1 | Chip Meals diketuk: Meals aktif, All tidak, "No meals notifications yet" |
 | DUPL-10_02.png | DUPL-10 no. 2 | Ikon profil: halaman Profile dengan menu Personal Details |
 | DUPL-10_03.png | DUPL-10 no. 3 | Menu Feedback di Profile: halaman Feedback (`/feedback`) |
 | DUPL-10_04.png | DUPL-10 no. 4 | Tab Health: bagian Hydration tampil |
 | DUPL-10_05.png | DUPL-10 no. 5 | Tab Meals: "My meals of the day" tampil |
+| DUPL-11_01.png | DUPL-11 no. 1 | Personal Details akun baru `tes-pd-1`: Diet Goal, Age, dan Activity Level berisi "-" |
+| DUPL-11_02.png | DUPL-11 no. 2 | Form Edit, Age 9: pesan "Must be 10–120 yrs" di bawah kolom Age (tidak ada request `PUT /api/profile`) |
+| DUPL-11_03.png | DUPL-11 no. 3 | Diet Goal 31 karakter: pesan "Max 30 characters" (tidak ada request `PUT /api/profile`) |
+| DUPL-11_04.png | DUPL-11 no. 4 | Setelah Age 25, Diet Goal "Turun berat", dan Activity Level Medium disimpan: tampil "25 yrs", "Turun berat", "Medium" |
+| DUPL-11_05.png | DUPL-11 no. 5 | Setelah halaman dimuat ulang: ketiga nilai tetap |
+| DUPL-11_09.png | DUPL-11 no. 9 | Age dan Diet Goal dikosongkan, pilihan Activity Level dibatalkan, lalu disimpan: ketiganya kembali "-" |
 
 Butir yang diuji lewat API (kolom Screenshot "– (uji API)" di log) tidak punya screenshot karena tidak ada tampilan layarnya.
