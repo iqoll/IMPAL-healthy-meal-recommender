@@ -7,6 +7,7 @@ Semua screenshot diambil pada 25 Desember 2026 pukul 10.18–10.36 WIB, dengan c
 - Setiap screenshot diambil **setelah** aksi, saat hasilnya terlihat di layar.
 - Uji AI (DUPL-05 dan DUPL-07 no. 12) dijalankan dua kali karena jawaban AI berbeda di tiap percobaan. Screenshot DUPL-05 berasal dari percobaan 1 (10.28–10.33), kecuali `DUPL-05_10b` dan `DUPL-05_11b`. Kedua file itu dan `DUPL-07_12` berasal dari percobaan 2 (10.34–10.36).
 - Screenshot ini menggantikan screenshot uji ulang 21 Des (06.48–06.57, kode `00bc9e3`).
+- Pengecualian: enam screenshot DUPL-11 (`_01`, `_02`, `_03`, `_04`, `_05`, `_09`) diambil ulang 25 Des pukul 20.08–20.09 WIB pada kode `main` `7f5df1a`, setelah Gender ditambahkan (PR #9).
 
 Detail butir uji ada di [../log-uji.md](../log-uji.md).
 
@@ -112,11 +113,11 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-10_03.png | DUPL-10 no. 3 | Menu Feedback di Profile: halaman Feedback (`/feedback`) |
 | DUPL-10_04.png | DUPL-10 no. 4 | Tab Health: bagian Hydration tampil |
 | DUPL-10_05.png | DUPL-10 no. 5 | Tab Meals: "My meals of the day" tampil |
-| DUPL-11_01.png | DUPL-11 no. 1 | Personal Details akun baru `tes-pd-1`: Diet Goal, Age, dan Activity Level berisi "-" |
-| DUPL-11_02.png | DUPL-11 no. 2 | Form Edit, Age 9: pesan "Must be 10–120 yrs" di bawah kolom Age (tidak ada request `PUT /api/profile`) |
+| DUPL-11_01.png | DUPL-11 no. 1 | Personal Details akun baru `tes-pd-1`: Diet Goal, Age, Gender, dan Activity Level berisi "-" |
+| DUPL-11_02.png | DUPL-11 no. 2 | Form Edit, Age 9: pesan "Must be 10–120 yrs" di bawah kolom Age (tidak ada request `PUT /api/profile`). Pilihan Gender (Male / Female) ada di samping Age |
 | DUPL-11_03.png | DUPL-11 no. 3 | Diet Goal 31 karakter: pesan "Max 30 characters" (tidak ada request `PUT /api/profile`) |
-| DUPL-11_04.png | DUPL-11 no. 4 | Setelah Age 25, Diet Goal "Turun berat", dan Activity Level Medium disimpan: tampil "25 yrs", "Turun berat", "Medium" |
-| DUPL-11_05.png | DUPL-11 no. 5 | Setelah halaman dimuat ulang: ketiga nilai tetap |
-| DUPL-11_09.png | DUPL-11 no. 9 | Age dan Diet Goal dikosongkan, pilihan Activity Level dibatalkan, lalu disimpan: ketiganya kembali "-" |
+| DUPL-11_04.png | DUPL-11 no. 4 | Setelah Age 25, Gender Female, Diet Goal "Turun berat", dan Activity Level Medium disimpan: tampil "25 yrs", "Female", "Turun berat", "Medium" |
+| DUPL-11_05.png | DUPL-11 no. 5 | Setelah halaman dimuat ulang: keempat nilai tetap |
+| DUPL-11_09.png | DUPL-11 no. 9 | Age dan Diet Goal dikosongkan, pilihan Gender (Male) dan Activity Level dibatalkan, lalu disimpan: keempatnya kembali "-" |
 
 Butir yang diuji lewat API (kolom Screenshot "– (uji API)" di log) tidak punya screenshot karena tidak ada tampilan layarnya.

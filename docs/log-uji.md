@@ -4,7 +4,7 @@ Bahan untuk mengisi Dokumen Uji Perangkat Lunak (DUPL). Isinya hanya pengujian y
 
 Catatan pembacaan:
 - Semua waktu dalam WIB.
-- Kode yang diuji sudah masuk `main` lewat Pull Request #1 (commit `00bc9e3`). Perubahan 23–25 Des (halaman Notification, Personal Details, kartu sukses, serta kartu sukses dan tombol Recipe di Chat AI) masuk lewat Pull Request #5–#7. Kode terakhir yang diuji adalah `cffa5df`.
+- Kode yang diuji sudah masuk `main` lewat Pull Request #1 (commit `00bc9e3`). Perubahan 23–25 Des (halaman Notification, Personal Details, kartu sukses, serta kartu sukses dan tombol Recipe di Chat AI) masuk lewat Pull Request #5–#7. Gender (jenis kelamin) di Personal Details ditambahkan 25 Des malam lewat Pull Request #9 (`7f5df1a`). Kode terakhir yang diuji adalah `7f5df1a` untuk DUPL-11 dan `cffa5df` untuk fitur lain.
 - **Uji ulang 21 Des pagi (06.48–06.57):** semua butir uji lewat layar (UI) dijalankan ulang pada kode `main`, sekaligus mengambil screenshot ke `docs/screenshots/`. Screenshot ini sudah diganti dengan hasil uji ulang 25 Des.
   - Butir yang dulu bertanda (pra-merge), yaitu yang diuji sebelum branch digabung, kini juga sudah diuji ulang. Tanda itu dihapus dan pengamatannya diganti dengan hasil uji ulang. Pengamatan yang berbeda dari catatan lama dirangkum di bagian 4.1.
   - Butir uji API tidak diulang, kecuali 15 jalur white box `POST /api/meals/log` (lihat [whitebox.md](whitebox.md)).
@@ -12,6 +12,7 @@ Catatan pembacaan:
   - Uji AI (DUPL-05 dan DUPL-07 no. 12) dijalankan dua kali, karena jawaban AI berbeda di tiap percobaan.
   - Butir uji API ikut diulang bila ada di skrip uji (DUPL-11 no. 6–8 dan 15 jalur white box); butir API lainnya tidak diulang.
   - Perbedaan dengan hasil 21 Des dirangkum di bagian 4.2.
+- **Uji tambahan 25 Des malam (Gender):** DUPL-11 dijalankan dua kali: pukul 20.00–20.01 sebelum perubahannya di-commit (commit `3a71920` pukul 20.03), dan pukul 20.08–20.09 pada kode `main` `7f5df1a` setelah PR #9 digabung. Keduanya lolos 10 dari 10 butir. Screenshot DUPL-11 diganti dengan hasil uji 20.08–20.09. Fitur lain tidak diuji ulang. Pada kode yang sama sebelum di-commit, typecheck server 0 error, sedangkan typecheck dan lint client hanya menampilkan masalah lama yang sama dengan pagi harinya.
 - **Pengujian unit** (white box dan pengujian kelas) dikerjakan 21 Des pagi: [whitebox.md](whitebox.md) dan [unit-test.md](unit-test.md). Diulang 25 Des pada kode `cffa5df`: 38 kasus uji kelas dan 15 jalur white box lolos. File yang diuji (`server/routes/meals.ts` dan `client/models/Ingredient.ts`) tidak berubah sejak 21 Des, jadi kedua dokumen itu tetap berlaku.
 - **Analisis statis 25 Des** (kode `cffa5df`): typecheck client hanya menampilkan 6 error lama di `components/FloatingTabBar.tsx` dan `app/(tabs)/_layout.tsx`; lint client 2 error dan 7 warning lama; typecheck server 0 error.
 - **[PERLU DICEK]** menandai detail yang tidak bisa dipastikan dari catatan sesi.
@@ -37,7 +38,7 @@ Catatan pembacaan:
 8. Mengatur target hidrasi dan mencatat minum
 9. Mengelola bahan makanan (Ingredients)
 10. Navigasi ke Profile, Feedback, dan halaman Notification
-11. Mengubah Personal Details: Age, Diet Goal, dan Activity Level
+11. Mengubah Personal Details: Age, Gender (jenis kelamin), Diet Goal, dan Activity Level
 
 **Tech stack:**
 
@@ -101,7 +102,7 @@ Metode tambahan pada 21 Des: **white box** (basis path testing, 15 jalur) dan **
 | DUPL-08 | Mengatur Target Hidrasi & Mencatat Minum | `client/components/health/EditTargetSheet.tsx`, `client/app/(tabs)/health.tsx`, `client/services/hydration.ts`, `server/routes/hydration.ts` |
 | DUPL-09 | Mengelola Bahan Makanan (Ingredients) | `client/components/ingredients/IngredientsSheet.tsx`, `client/components/ingredients/IngredientForm.tsx`, `client/components/ingredients/IngredientRow.tsx`, `server/routes/ingredients.ts` |
 | DUPL-10 | Navigasi Profile, Feedback & Notifikasi | `client/app/(tabs)/_layout.tsx`, `client/app/_layout.tsx`, `client/shared/MainHeader.tsx`, `client/app/notification.tsx`, `client/components/notification/NotificationFilter.tsx`, `client/components/profile/ProfileHeader.tsx`, `client/app/profile.tsx`, `client/app/feedback.tsx` |
-| DUPL-11 | Mengubah Personal Details (Age, Diet Goal, Activity Level) | `client/components/PersonalDetailsSheet.tsx`, `client/models/PersonalDetails.ts`, `client/app/profile.tsx`, `server/routes/profile.ts` |
+| DUPL-11 | Mengubah Personal Details (Age, Gender, Diet Goal, Activity Level) | `client/components/PersonalDetailsSheet.tsx`, `client/models/PersonalDetails.ts`, `client/app/profile.tsx`, `server/routes/profile.ts` |
 
 ---
 
@@ -397,20 +398,22 @@ Ini pengecekan singkat bahwa halaman-halaman ini bisa dibuka setelah semua branc
 
 Tidak ada kasus data salah yang diuji untuk use case ini.
 
-### DUPL-11 Mengubah Personal Details (Age, Diet Goal, Activity Level)
+### DUPL-11 Mengubah Personal Details (Age, Gender, Diet Goal, Activity Level)
 
-Alur yang diuji: Profile → Personal Details → Edit, mengisi Age, Diet Goal, dan Activity Level, lalu Save Update. Datanya disimpan ke tabel `profil` (kolom `usia`, `tujuan` bertipe `varchar(30)`, dan `level_aktivitas`). Fitur ini berasal dari branch `personal-detail-edit` yang digabung 23 Des. Waktu uji: 23 Des, setelah bug no. 9 diperbaiki dan sebelum perbaikannya di-commit (commit `4239c4d` pukul 11:29). Uji ulang 25 Des 10:20–10:22 dan 10:34 (kode `cffa5df`, akun `tes-pd-1`, layar 390×844): hasilnya sama. Uji 10:34 hanya mengulang fitur ini supaya screenshot no. 2 memperlihatkan pesan errornya (sebelumnya pesan berada di bawah layar).
+Alur yang diuji: Profile → Personal Details → Edit, mengisi Age, Gender, Diet Goal, dan Activity Level, lalu Save Update. Datanya disimpan ke tabel `profil` (kolom `usia`, `jenis_kelamin`, `tujuan` bertipe `varchar(30)`, dan `level_aktivitas`). Fitur ini berasal dari branch `personal-detail-edit` yang digabung 23 Des. Waktu uji: 23 Des, setelah bug no. 9 diperbaiki dan sebelum perbaikannya di-commit (commit `4239c4d` pukul 11:29). Uji ulang 25 Des 10:20–10:22 dan 10:34 (kode `cffa5df`, akun `tes-pd-1`, layar 390×844): hasilnya sama. Uji 10:34 hanya mengulang fitur ini supaya screenshot no. 2 memperlihatkan pesan errornya (sebelumnya pesan berada di bawah layar).
+
+**Gender (sejak 25 Des malam).** Pilihan Male / Female ditambahkan di samping Age (commit `3a71920`, PR #9). Server hanya menerima `male`, `female`, atau kosong, lalu menyimpannya persis sebagai "Pria", "Wanita", atau NULL. Alasannya, `server/models/Profil.ts` memakai rumus BMR wanita untuk nilai apa pun selain "Pria", termasuk kosong. Waktu uji: 25 Des 20.00–20.01 (sebelum commit) dan 20.08–20.09 (kode `7f5df1a`), akun `tes-pd-1`, layar 390×844. Pada kedua uji itu semua butir di bawah dijalankan, dan hasilnya sama. Pengamatan dan screenshot di tabel berasal dari uji 20.08–20.09. Gender ikut diperiksa di no. 1, 4, 5, 6, dan 9, sedangkan no. 10 adalah butir baru.
 
 **Kasus Data Normal**
 
 | No | Data Masukan / Aksi | Yang Diharapkan | Pengamatan (hasil yang dilihat) | Kesimpulan | Screenshot |
 |---|---|---|---|---|---|
-| 1 | Akun baru membuka Personal Details | Age, Diet Goal, dan Activity Level masih kosong | Ketiganya tampil "-" | Diterima | DUPL-11_01.png |
-| 4 | Edit: Age 25, Diet Goal "Turun berat", Activity Level Medium → Save Update | Tampil di mode baca dan tersimpan di database | Tampil "Diet Goal Turun berat", "Age 25 yrs", "Activity Level Medium". Database: usia 25, tujuan "Turun berat", level_aktivitas "Sedang" | Diterima | DUPL-11_04.png |
-| 5 | Muat ulang halaman, lalu buka Personal Details lagi | Data tetap | Ketiga nilai tetap sama | Diterima | DUPL-11_05.png |
-| 6 | API `PUT /api/profile` hanya dengan nama dan email, seperti aplikasi versi lama yang belum mengirim field baru | Age, Diet Goal, dan Activity Level di database tidak terhapus | HTTP 200; database tetap usia 25, "Turun berat", "Sedang" | Diterima | – (uji API) |
+| 1 | Akun baru membuka Personal Details | Age, Gender, Diet Goal, dan Activity Level masih kosong | Keempatnya tampil "-" | Diterima | DUPL-11_01.png |
+| 4 | Edit: Age 25, Gender Female, Diet Goal "Turun berat", Activity Level Medium → Save Update | Tampil di mode baca dan tersimpan di database; Female disimpan sebagai "Wanita" | Tampil "Diet Goal Turun berat", "Age 25 yrs", "Gender Female", "Activity Level Medium". Database: usia 25, jenis_kelamin "Wanita", tujuan "Turun berat", level_aktivitas "Sedang" | Diterima | DUPL-11_04.png |
+| 5 | Muat ulang halaman, lalu buka Personal Details lagi | Data tetap | Keempat nilai tetap sama | Diterima | DUPL-11_05.png |
+| 6 | API `PUT /api/profile` hanya dengan nama dan email, seperti aplikasi versi lama yang belum mengirim field baru | Age, Gender, Diet Goal, dan Activity Level di database tidak terhapus | HTTP 200; database tetap usia 25, "Wanita", "Turun berat", "Sedang" | Diterima | – (uji API) |
 | 7 | Kolom `level_aktivitas` diisi nilai lama "Ringan" langsung di database, lalu API `GET /api/profile` | Dibaca sebagai "low" | activityLevel "low" | Diterima | – (uji API) |
-| 9 | Edit: kosongkan Age dan Diet Goal, tap Low yang sedang terpilih untuk membatalkan pilihan → Save Update | Ketiganya kembali kosong | Tampil "-" untuk ketiganya; di database usia, tujuan, dan level_aktivitas NULL | Diterima | DUPL-11_09.png |
+| 9 | Edit: kosongkan Age dan Diet Goal, tap Male (terisi dari no. 10) dan Low yang sedang terpilih untuk membatalkan pilihan → Save Update | Keempatnya kembali kosong | Tampil "-" untuk keempatnya; di database usia, jenis_kelamin, tujuan, dan level_aktivitas NULL | Diterima | DUPL-11_09.png |
 
 **Kasus Data Salah / Edge Case**
 
@@ -419,6 +422,7 @@ Alur yang diuji: Profile → Personal Details → Edit, mengisi Age, Diet Goal, 
 | 2 | Age diisi 9 → Save Update | Ditolak di form, tidak ada request ke server | Pesan "Must be 10–120 yrs" di bawah kolom Age; 0 request PUT | Diterima | DUPL-11_02.png |
 | 3 | Age 25 dan Diet Goal 31 karakter → Save Update | Ditolak di form, tidak ada request ke server | Pesan "Max 30 characters" di bawah kolom Diet Goal; 0 request PUT | Diterima | DUPL-11_03.png |
 | 8 | API `PUT /api/profile` dengan activityLevel "extreme" | Ditolak | HTTP 400 "Level aktivitas harus low, medium, atau high." | Diterima | – (uji API) |
+| 10 | (sejak 25 Des malam) API `PUT /api/profile` dengan gender "male", lalu berturut-turut dengan gender "Pria", "L", "laki-laki", "x", dan angka 1 | "male" disimpan persis sebagai "Pria". Nilai lain ditolak dan database tidak berubah | "male": HTTP 200, profil membalas gender "male", database "Pria". Kelima nilai lain: HTTP 400, database tetap "Pria" | Diterima | – (uji API) |
 
 ### 4.1 Hasil uji ulang 21 Des yang berbeda dari catatan sebelumnya
 
@@ -453,6 +457,7 @@ Perbedaannya berasal dari fitur dan perbaikan yang digabung 23–25 Des (PR #5�
 | DUPL-06 no. 3 | Calendar 21 Dec 2026 | Calendar 25 Dec 2026 | Tanggal mengikuti hari uji; isinya sama |
 | DUPL-10 no. 1 | Dialog "Fitur notifikasi belum tersedia." | Halaman Notification dengan filter All / Meals / Health | Halaman Notification ditambahkan 23 Des |
 | DUPL-11 (baru) | – | 9 butir Personal Details, semuanya Diterima | Fitur dari branch `personal-detail-edit` (23 Des) |
+| DUPL-11 Gender (25 Des malam) | – | Gender ikut diperiksa di no. 1, 4, 5, 6, 9, ditambah butir baru no. 10; semuanya Diterima | Fitur ditambahkan setelah uji ulang pagi (PR #9), diuji 20.00–20.01 dan 20.08–20.09 |
 
 ---
 
@@ -527,7 +532,9 @@ Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. Pengujian
 | Update Weight (kartu berat badan di Home) lewat UI | Endpoint berat badan hanya dipakai lewat API untuk menyiapkan tes hidrasi |
 | Health: tombol cepat +100 / +250 / +500 ml dan validasi kolom Log (1–2000 ml) | Tes hanya mencatat 350 ml lewat kolom Log |
 | Food Preferences di Profile | Tidak diuji |
-| Personal Details: mengubah kolom selain Age, Diet Goal, dan Activity Level (nama, no HP, tinggi, berat, Calories Goal) lewat form di UI | Kolom-kolom itu hanya diuji lewat API `PUT /api/profile` dan tampilan nilainya (DUPL-07 no. 5) |
+| Personal Details: mengubah kolom selain Age, Gender, Diet Goal, dan Activity Level (nama, no HP, tinggi, berat, Calories Goal) lewat form di UI | Kolom-kolom itu hanya diuji lewat API `PUT /api/profile` dan tampilan nilainya (DUPL-07 no. 5) |
+| Perhitungan kebutuhan nutrisi berdasarkan Gender (`hitungKebutuhanNutrisi()` di `server/models/Profil.ts`) | Method ini belum dipanggil di mana pun di aplikasi, jadi tidak bisa diuji lewat layar atau API. Bila nanti dipakai: untuk Gender kosong, method ini memakai rumus wanita |
+| Pilihan Gender di layar yang lebih sempit dari 390 px | Hanya dilihat di 390×844 |
 | Logout | Tidak diuji |
 | Mengirim Feedback | Halaman Feedback belum tersambung ke server; hanya diuji bisa dibuka |
 | Ingredients: edit bahan, filter kategori, tanggal kedaluwarsa, validasi selain kategori | Hanya tambah dan hapus yang diuji |
@@ -544,7 +551,7 @@ Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. Pengujian
 
 ## Lampiran
 
-**Screenshot butir uji.** Ada 102 file di [docs/screenshots/](screenshots/), dengan keterangannya di [screenshots/daftar-screenshot.md](screenshots/daftar-screenshot.md). Semuanya diambil pada uji ulang 25 Des 10:18–10:36 pada kode `cffa5df`, menggantikan screenshot 21 Des.
+**Screenshot butir uji.** Ada 102 file di [docs/screenshots/](screenshots/), dengan keterangannya di [screenshots/daftar-screenshot.md](screenshots/daftar-screenshot.md). Semuanya diambil pada uji ulang 25 Des 10:18–10:36 pada kode `cffa5df`, menggantikan screenshot 21 Des. Pengecualian: enam screenshot DUPL-11 diambil ulang 25 Des 20.08–20.09 pada kode `7f5df1a`, setelah Gender ditambahkan.
 
 **Dokumen pengujian unit:**
 - [whitebox.md](whitebox.md): white box `validasiLog()`, berisi flowgraph, V(G) = 15, dan 15 jalur independen.
