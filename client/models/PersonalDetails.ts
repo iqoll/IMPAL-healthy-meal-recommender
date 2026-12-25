@@ -4,6 +4,8 @@
 // jadi UI cukup memanggil method-nya dan tidak perlu tahu aturan bisnisnya.
 
 export type ActivityLevel = 'low' | 'medium' | 'high';
+// Disimpan server sebagai 'Pria' / 'Wanita' (lihat server/routes/profile.ts)
+export type Gender = 'male' | 'female';
 
 // Kolom selain nama & email boleh kosong (akun baru belum mengisinya)
 export interface PersonalDetailsData {
@@ -11,6 +13,7 @@ export interface PersonalDetailsData {
   email: string;
   phoneNumber: string;                  // '' = belum diisi
   age: number | null;                   // yrs
+  gender: Gender | null;                // null = belum diisi
   caloriesGoal: number | null;          // kcal
   weightKg: number | null;              // kg
   heightCm: number | null;              // cm
@@ -49,6 +52,11 @@ export default class PersonalDetails {
     medium: 'Medium',
     high: 'High',
   };
+  private static readonly VALID_GENDERS: readonly Gender[] = ['male', 'female'];
+  private static readonly GENDER_LABELS: Record<Gender, string> = {
+    male: 'Male',
+    female: 'Female',
+  };
 
   private readonly data: Readonly<PersonalDetailsData>;
 
@@ -61,6 +69,7 @@ export default class PersonalDetails {
   get email(): string { return this.data.email; }
   get phoneNumber(): string { return this.data.phoneNumber; }
   get age(): number | null { return this.data.age; }
+  get gender(): Gender | null { return this.data.gender; }
   get caloriesGoal(): number | null { return this.data.caloriesGoal; }
   get weightKg(): number | null { return this.data.weightKg; }
   get heightCm(): number | null { return this.data.heightCm; }
@@ -71,6 +80,11 @@ export default class PersonalDetails {
   private static readonly EMPTY_LABEL = '-';
   get phoneLabel(): string { return this.phoneNumber || PersonalDetails.EMPTY_LABEL; }
   get ageLabel(): string { return this.age === null ? PersonalDetails.EMPTY_LABEL : `${this.age} yrs`; }
+  get genderLabel(): string {
+    return this.gender === null
+      ? PersonalDetails.EMPTY_LABEL
+      : PersonalDetails.GENDER_LABELS[this.gender];
+  }
   get caloriesGoalLabel(): string { return this.caloriesGoal === null ? PersonalDetails.EMPTY_LABEL : `${this.caloriesGoal} kcal`; }
   get weightLabel(): string { return this.weightKg === null ? PersonalDetails.EMPTY_LABEL : `${this.weightKg}kg`; }
   get heightLabel(): string { return this.heightCm === null ? PersonalDetails.EMPTY_LABEL : `${this.heightCm}cm`; }
@@ -93,6 +107,7 @@ export default class PersonalDetails {
       email: this.email,
       phoneNumber: this.phoneNumber,
       age: this.age === null ? '' : String(this.age),
+      gender: this.gender ?? '',
       caloriesGoal: this.caloriesGoal === null ? '' : String(this.caloriesGoal),
       weightKg: this.weightKg === null ? '' : String(this.weightKg),
       heightCm: this.heightCm === null ? '' : String(this.heightCm),
@@ -114,6 +129,7 @@ export default class PersonalDetails {
       ...json,
       phoneNumber: json.phoneNumber ?? '',
       age: json.age ?? null,
+      gender: json.gender ?? null,
       caloriesGoal: json.caloriesGoal ?? null,
       weightKg: json.weightKg ?? null,
       heightCm: json.heightCm ?? null,
@@ -135,6 +151,7 @@ export default class PersonalDetails {
     const heightCm = PersonalDetails.parseNumber(form.heightCm);
     const dietGoal = form.dietGoal.trim();
     const rawActivity = form.activityLevel.trim();
+    const rawGender = form.gender.trim();
 
     if (!fullName) errors.fullName = 'Full name is required';
     if (!PersonalDetails.EMAIL_REGEX.test(email)) errors.email = 'Invalid email address';
@@ -168,6 +185,13 @@ export default class PersonalDetails {
       errors.activityLevel = 'Invalid activity level';
     }
 
+    // Hanya 'male' / 'female' / kosong. Nilai lain tidak boleh lolos, karena server
+    // menghitung BMR dengan rumus wanita untuk jenis kelamin apa pun selain pria.
+    const gender = rawGender === '' ? null : (rawGender as Gender);
+    if (gender !== null && !PersonalDetails.VALID_GENDERS.includes(gender)) {
+      errors.gender = 'Invalid gender';
+    }
+
     if (Object.keys(errors).length > 0) {
       return { details: null, errors };
     }
@@ -178,6 +202,7 @@ export default class PersonalDetails {
         email,
         phoneNumber,
         age,
+        gender,
         caloriesGoal: caloriesGoal === null ? null : Math.round(caloriesGoal),
         weightKg,
         heightCm,
