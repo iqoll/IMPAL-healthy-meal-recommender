@@ -15,7 +15,14 @@ export default function ChatHeader({ onBackPress, onMenuPress }: ChatHeaderProps
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
       {/* Tombol Kembali di Kiri */}
-      <TouchableOpacity onPress={onBackPress} style={styles.iconButton} activeOpacity={0.7} hitSlop={8}>
+      <TouchableOpacity
+        onPress={onBackPress}
+        style={styles.iconButton}
+        activeOpacity={0.7}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
+      >
         <Ionicons name="chevron-back" size={26} color={colors.text} />
       </TouchableOpacity>
 
