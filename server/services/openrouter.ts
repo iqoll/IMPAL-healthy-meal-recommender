@@ -19,7 +19,9 @@ export class OpenRouterError extends Error {
 // Model gratis yang mendukung structured output. Bisa diganti lewat OPENROUTER_MODEL di .env
 // (pisahkan dengan koma untuk beberapa model cadangan).
 const DEFAULT_MODELS = 'meta/muse-ember-1.1:free,nvidia/nemotron-3.5-super-vl:free';
-const TIMEOUT_MS = 45_000;
+// Model gratis sering butuh 20-45 detik (termasuk proses berpikir), jadi batasnya dibuat longgar.
+// Batas waktu di aplikasi (CHAT_TIMEOUT_MS di client/services/chat.ts) harus lebih besar dari ini.
+const TIMEOUT_MS = 75_000;
 
 // Env dibaca saat dipanggil (bukan saat import), karena dotenv baru dijalankan di index.ts
 function bacaKonfigurasi() {
@@ -89,7 +91,16 @@ export async function mintaJawabanJSON(
     throw new OpenRouterError(`Gagal menghubungi OpenRouter: ${err?.message ?? err}`, 'layanan');
   }
 
-  const data: any = await res.json().catch(() => null);
+  // Header bisa datang lebih dulu sementara isi jawaban masih ditunggu, jadi batas waktu
+  // juga bisa habis di sini. Itu dilaporkan sebagai timeout, bukan "jawaban kosong".
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch (err: any) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+      throw new OpenRouterError(`Tidak ada jawaban dari OpenRouter dalam ${TIMEOUT_MS / 1000} detik`, 'timeout');
+    }
+  }
 
   // Error bisa datang dengan status HTTP gagal, atau tetap 200 dengan field `error`
   const error = data?.error ?? data?.choices?.[0]?.error;

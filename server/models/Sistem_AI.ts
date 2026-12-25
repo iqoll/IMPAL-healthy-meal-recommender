@@ -51,6 +51,18 @@ Aturan:
 - Hanya bahas makanan, gizi, dan pola makan sehat. Tolak topik lain dengan sopan.
 - Kamu bukan pengganti dokter atau ahli gizi. Untuk kondisi medis, kehamilan, atau alergi berat, sarankan berkonsultasi dengan tenaga kesehatan.`;
 
+// Aturan tambahan khusus saat pengguna menekan tombol "Recipe" di kartu menu.
+// Dipisah dari SYSTEM_PROMPT supaya permintaan menu biasa tetap menghasilkan kartu resep.
+const PROMPT_RESEP = `MODE RESEP: pengguna menekan tombol "Recipe" pada kartu menu yang sudah kamu rekomendasikan dan meminta resep menu tersebut. Untuk jawaban ini, aturan panjang dan format jawaban di atas diganti dengan:
+- Tulis resep lengkap di "text": baris **Bahan:** lalu daftar bahan beserta takarannya (tiap baris diawali "- "), kemudian baris **Cara membuat:** lalu langkah bernomor (tiap baris diawali "1. ", "2. ", dan seterusnya).
+- Maksimal sekitar 250 kata. Jangan pakai judul (#) atau tabel.
+- Tetap patuhi alergi, pantangan, dan jenis diet pengguna.
+- Isi "recipe" dengan null karena kartu menunya sudah ditampilkan.`;
+
+export interface OpsiQuery {
+  resep?: boolean; // true = permintaan resep dari tombol "Recipe" di kartu menu
+}
+
 // JSON Schema jawaban yang diminta dari model (structured output)
 const SKEMA_JAWABAN = {
   type: 'object',
@@ -96,18 +108,20 @@ export class Sistem_AI {
   // Metode-metode berdasarkan class diagram
   // Mengirim pertanyaan pengguna (beserta riwayat percakapan) ke model AI lewat OpenRouter
   // Jika loadKonteksData() sudah dipanggil, data pengguna ikut dikirim ke model.
-  public async processQuery(query: string, riwayat: PesanRiwayat[] = []): Promise<JawabanAI> {
+  public async processQuery(query: string, riwayat: PesanRiwayat[] = [], opsi: OpsiQuery = {}): Promise<JawabanAI> {
     this.chatHistory = [...riwayat, { role: 'user', text: query }];
 
     const konteks = this.contextMemory.get(KUNCI_KONTEKS) as KonteksPengguna | undefined;
+    const promptSistem = [SYSTEM_PROMPT, Sistem_AI.buatPromptKonteks(konteks), ...(opsi.resep ? [PROMPT_RESEP] : [])];
 
     const messages: PesanAI[] = [
-      { role: 'system', content: `${SYSTEM_PROMPT}\n\n${Sistem_AI.buatPromptKonteks(konteks)}` },
+      { role: 'system', content: promptSistem.join('\n\n') },
       ...this.chatHistory.map((p) => ({ role: p.role, content: p.text })),
     ];
 
     const isi = await mintaJawabanJSON(messages, SKEMA_JAWABAN);
     const jawaban = Sistem_AI.bacaJawaban(isi);
+    if (opsi.resep) jawaban.recipe = null; // Jawaban resep tidak memunculkan kartu menu baru
 
     // Target protein di kartu resep dihitung dari kebutuhan nutrisi pengguna, bukan tebakan model
     if (jawaban.recipe && konteks?.kebutuhanNutrisi) {

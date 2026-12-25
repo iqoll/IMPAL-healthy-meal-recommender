@@ -1,6 +1,6 @@
 // server/routes/chat.ts
 // POST /api/chat — meneruskan pesan pengguna ke Sistem_AI (OpenRouter)
-// Body: { message: string, history?: { role: 'user' | 'assistant', text: string }[] }
+// Body: { message: string, history?: { role: 'user' | 'assistant', text: string }[], mode?: 'recipe' }
 // Header opsional: Authorization: Bearer <token dari /api/auth/login>
 //   -> data preferensi, kebutuhan nutrisi, dan bahan makanan pengguna dipakai untuk rekomendasi
 //      (Sequence Diagram #6 Pemberian Rekomendasi Makanan).
@@ -75,7 +75,8 @@ async function tentukanUserId(req: Request): Promise<number | null> {
 }
 
 router.post('/', async (req: Request, res: Response) => {
-  const { message, history } = (req.body ?? {}) as { message?: unknown; history?: unknown };
+  // mode 'recipe' = dikirim dari tombol "Recipe" di kartu menu (jawaban berupa resep, tanpa kartu baru)
+  const { message, history, mode } = (req.body ?? {}) as { message?: unknown; history?: unknown; mode?: unknown };
 
   if (typeof message !== 'string' || !message.trim()) {
     return res.status(400).json({ status: 'error', message: 'Pesan tidak boleh kosong.' });
@@ -102,7 +103,7 @@ router.post('/', async (req: Request, res: Response) => {
       await sistemAI.loadKonteksData(userId);
     }
 
-    const reply = await sistemAI.processQuery(message.trim(), bacaRiwayat(history));
+    const reply = await sistemAI.processQuery(message.trim(), bacaRiwayat(history), { resep: mode === 'recipe' });
     return res.status(200).json({ status: 'success', reply });
   } catch (error: any) {
     if (error instanceof TokenTidakValidError) {
