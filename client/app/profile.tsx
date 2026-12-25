@@ -52,6 +52,7 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
         email: user.email,
         phoneNumber: '',
         age: null,
+        gender: null,
         caloriesGoal: null,
         weightKg: null,
         heightCm: null,

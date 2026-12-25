@@ -3,7 +3,7 @@
 //   GET /api/profile  -> { status, profile }
 //   PUT /api/profile  -> body = profile, balasan { status, profile, user }
 // Data diambil dari 3 tabel: pengguna (nama, email, no_hp), profil (tinggi, berat, usia,
-// tujuan, level_aktivitas), dan kebutuhan_nutrisi (target kalori).
+// jenis_kelamin, tujuan, level_aktivitas), dan kebutuhan_nutrisi (target kalori).
 
 import { Router, Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
@@ -18,6 +18,7 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/; // sama 
 const PHONE_REGEX = /^\+?[0-9 ()-]{8,18}$/;                           // sama dengan models/PersonalDetails.ts di client
 
 type ActivityLevel = 'low' | 'medium' | 'high';
+type Gender = 'male' | 'female';
 
 interface ProfileData {
   fullName: string;
@@ -27,14 +28,15 @@ interface ProfileData {
   weightKg: number | null;
   heightCm: number | null;
   age: number | null;                  // tahun
+  gender: Gender | null;
   dietGoal: string | null;             // teks bebas, maks. 30 karakter (kolom profil.tujuan)
   activityLevel: ActivityLevel | null;
 }
 
-// Usia, tujuan diet, dan level aktivitas boleh tidak dikirim (undefined) oleh klien versi lama;
-// nilainya di database kemudian tidak diubah.
-type ProfileInput = Omit<ProfileData, 'age' | 'dietGoal' | 'activityLevel'> &
-  Partial<Pick<ProfileData, 'age' | 'dietGoal' | 'activityLevel'>>;
+// Usia, jenis kelamin, tujuan diet, dan level aktivitas boleh tidak dikirim (undefined) oleh
+// klien versi lama; nilainya di database kemudian tidak diubah.
+type FieldBaru = 'age' | 'gender' | 'dietGoal' | 'activityLevel';
+type ProfileInput = Omit<ProfileData, FieldBaru> & Partial<Pick<ProfileData, FieldBaru>>;
 
 const DIET_GOAL_MAX = 30; // panjang kolom profil.tujuan
 
@@ -50,11 +52,25 @@ function aktivitasDariDb(v: unknown): ActivityLevel | null {
   return null;
 }
 
+// Jenis kelamin disimpan persis 'Pria' atau 'Wanita' (atau NULL), karena models/Profil.ts
+// membandingkan gender === 'Pria' dan memakai rumus BMR wanita untuk nilai lain apa pun,
+// termasuk kosong. Karena itu API hanya menerima 'male' / 'female' / null, dan nilai lain di
+// database (mis. 'pria' atau 'L') tidak ditebak: ditampilkan sebagai belum diisi.
+const GENDER_KE_DB: Record<Gender, 'Pria' | 'Wanita'> = { male: 'Pria', female: 'Wanita' };
+const JENIS_KELAMIN = Object.keys(GENDER_KE_DB) as Gender[];
+
+function genderDariDb(v: unknown): Gender | null {
+  if (v === 'Pria') return 'male';
+  if (v === 'Wanita') return 'female';
+  return null;
+}
+
 const angkaAtauNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 async function bacaProfil(userId: number): Promise<ProfileData | null> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT p.nama, p.email, p.no_hp, pr.tinggi_cm, pr.berat_kg, pr.usia, pr.tujuan, pr.level_aktivitas,
+    `SELECT p.nama, p.email, p.no_hp, pr.tinggi_cm, pr.berat_kg, pr.usia, pr.jenis_kelamin, pr.tujuan,
+            pr.level_aktivitas,
             k.target_kalori
        FROM pengguna p
        LEFT JOIN profil pr ON pr.id_pengguna = p.id_pengguna
@@ -73,6 +89,7 @@ async function bacaProfil(userId: number): Promise<ProfileData | null> {
     weightKg: angkaAtauNull(r.berat_kg),
     heightCm: angkaAtauNull(r.tinggi_cm),
     age: angkaAtauNull(r.usia),
+    gender: genderDariDb(r.jenis_kelamin),
     dietGoal: r.tujuan || null,
     activityLevel: aktivitasDariDb(r.level_aktivitas),
   };
@@ -110,6 +127,11 @@ function validasi(body: any): { data: ProfileInput } | { pesan: string } {
       return { pesan: 'Usia harus bilangan bulat 10–120 tahun.' };
     }
     data.age = age;
+  }
+  if (body?.gender !== undefined) {
+    if (body.gender === null || body.gender === '') data.gender = null;
+    else if (JENIS_KELAMIN.includes(body.gender)) data.gender = body.gender;
+    else return { pesan: 'Jenis kelamin harus male atau female.' };
   }
   if (body?.dietGoal !== undefined) {
     if (body.dietGoal !== null && typeof body.dietGoal !== 'string') return { pesan: 'Tujuan diet tidak valid.' };
@@ -160,6 +182,9 @@ router.put('/', async (req: Request, res: Response) => {
     // Kolom yang tidak dikirim klien tidak diubah
     const tambahan: [string, unknown][] = [];
     if (d.age !== undefined) tambahan.push(['usia', d.age]);
+    if (d.gender !== undefined) {
+      tambahan.push(['jenis_kelamin', d.gender === null ? null : GENDER_KE_DB[d.gender]]);
+    }
     if (d.dietGoal !== undefined) tambahan.push(['tujuan', d.dietGoal]);
     if (d.activityLevel !== undefined) {
       tambahan.push(['level_aktivitas', d.activityLevel === null ? null : AKTIVITAS_KE_DB[d.activityLevel]]);

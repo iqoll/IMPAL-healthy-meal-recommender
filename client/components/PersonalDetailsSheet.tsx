@@ -22,6 +22,7 @@ import DetailInput from '@/components/DetailInput';
 import PersonalDetails, {
   ActivityLevel,
   FieldErrors,
+  Gender,
   PersonalDetailsForm,
 } from '@/models/PersonalDetails';
 import { fonts } from '@/styles/global';
@@ -56,12 +57,14 @@ const FIELDS: FieldConfig[] = [
   { key: 'heightCm', label: 'Height', icon: 'barbell-outline', display: (d) => d.heightLabel, keyboardType: 'decimal-pad', suffix: 'cm' },
   { key: 'weightKg', label: 'Weight', icon: 'barbell-outline', display: (d) => d.weightLabel, keyboardType: 'decimal-pad', suffix: 'kg' },
   { key: 'age', label: 'Age', icon: 'calendar-outline', display: (d) => d.ageLabel, keyboardType: 'number-pad' },
+  { key: 'gender', label: 'Gender', display: (d) => d.genderLabel },
   { key: 'activityLevel', label: 'Activity Level', display: (d) => d.activityLevelLabel },
 ];
 
 type EditRowSlot = keyof PersonalDetailsForm | null;
 
-// Susunan mode edit: slot null dipakai agar Age sejajar & selebar Height di kolom kiri
+// Susunan mode edit: Age dan Gender berbagi satu baris, sejajar dengan Height & Weight.
+// Slot null boleh dipakai untuk kolom kosong.
 const EDIT_LAYOUT: EditRowSlot[][] = [
   ['fullName'],
   ['email'],
@@ -69,14 +72,22 @@ const EDIT_LAYOUT: EditRowSlot[][] = [
   ['caloriesGoal'],
   ['dietGoal'],
   ['heightCm', 'weightKg'],
-  ['age', null],
+  ['age', 'gender'],
   ['activityLevel'],
 ];
+
+type ChoiceKey = 'gender' | 'activityLevel';
+interface ChoiceOption { value: string; label: string }
 
 const ACTIVITY_OPTIONS: { value: ActivityLevel; label: string }[] = [
   { value: 'low', label: 'Low' },       // Rendah
   { value: 'medium', label: 'Medium' }, // Sedang
   { value: 'high', label: 'High' },     // Tinggi
+];
+
+const GENDER_OPTIONS: { value: Gender; label: string }[] = [
+  { value: 'male', label: 'Male' },     // Pria
+  { value: 'female', label: 'Female' }, // Wanita
 ];
 
 const AGE_MIN = 10;
@@ -164,6 +175,35 @@ export default function PersonalDetailsSheet({
     else onClose();
   };
 
+  // Pilihan berbentuk chip; tap ulang chip yang terpilih untuk batal pilih.
+  // inline = true: label & tinggi chip disamakan dengan kotak input di kolom sebelahnya (Gender di samping Age).
+  const renderChoices = (key: ChoiceKey, label: string, options: ChoiceOption[], inline = false) => (
+    <View style={styles.choiceContainer}>
+      <Text style={inline ? styles.choiceLabelInline : styles.choiceLabel}>{label}</Text>
+
+      <View style={styles.choiceRow}>
+        {options.map((option) => {
+          const selected = form[key] === option.value;
+          return (
+            <TouchableOpacity
+              key={option.value}
+              style={[styles.choiceChip, inline && styles.choiceChipInline, selected && styles.choiceChipSelected]}
+              onPress={() => handleChange(key, selected ? '' : option.value)}
+              disabled={isSaving}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.choiceChipText, selected && styles.choiceChipTextSelected]}>
+                {option.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {errors[key] ? <Text style={styles.errorText}>{errors[key]}</Text> : null}
+    </View>
+  );
+
   const renderInput = (key: keyof PersonalDetailsForm) => {
     const field = FIELDS.find((f) => f.key === key)!;
 
@@ -194,47 +234,9 @@ export default function PersonalDetailsSheet({
       );
     }
 
-    // 2. Khusus Activity Level: pilihan Low / Medium / High (tap ulang untuk batal pilih)
-    if (key === 'activityLevel') {
-      return (
-        <View style={styles.activityContainer}>
-          <Text style={styles.activityLabel}>{field.editLabel ?? field.label}</Text>
-
-          <View style={styles.activityOptionsRow}>
-            {ACTIVITY_OPTIONS.map((option) => {
-              const selected = form.activityLevel === option.value;
-              return (
-                <TouchableOpacity
-                  key={option.value}
-                  style={[
-                    styles.activityChip,
-                    selected && styles.activityChipSelected,
-                  ]}
-                  onPress={() =>
-                    handleChange('activityLevel', selected ? '' : option.value)
-                  }
-                  disabled={isSaving}
-                  activeOpacity={0.8}
-                >
-                  <Text
-                    style={[
-                      styles.activityChipText,
-                      selected && styles.activityChipTextSelected,
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {errors.activityLevel ? (
-            <Text style={styles.errorText}>{errors.activityLevel}</Text>
-          ) : null}
-        </View>
-      );
-    }
+    // 2. Gender (Male / Female) dan Activity Level (Low / Medium / High): pilihan chip
+    if (key === 'gender') return renderChoices(key, field.editLabel ?? field.label, GENDER_OPTIONS, true);
+    if (key === 'activityLevel') return renderChoices(key, field.editLabel ?? field.label, ACTIVITY_OPTIONS);
 
     // 3. Input teks standar (termasuk Diet Goal)
     return (
@@ -446,21 +448,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 2,
   },
-  // Activity level selector
-  activityContainer: {
+  // Pilihan chip (Gender & Activity Level)
+  choiceContainer: {
     marginBottom: 16,
   },
-  activityLabel: {
+  choiceLabel: {
     fontSize: 14,
     fontFamily: fonts.regular,
     color: '#000000',
     marginBottom: 10,
   },
-  activityOptionsRow: {
+  // Sama dengan label & kotak DetailInput, supaya sejajar dengan kolom Age
+  choiceLabelInline: {
+    fontSize: 15,
+    fontFamily: fonts.regular,
+    color: '#000000',
+    marginBottom: 8,
+  },
+  choiceRow: {
     flexDirection: 'row',
     gap: 10,
   },
-  activityChip: {
+  choiceChip: {
     flex: 1,
     height: 40,
     borderRadius: 12,
@@ -470,16 +479,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  activityChipSelected: {
+  choiceChipInline: {
+    height: 44,
+    borderRadius: 10,
+  },
+  choiceChipSelected: {
     borderColor: '#FA5A00',
     backgroundColor: '#FFF3EC',
   },
-  activityChipText: {
+  choiceChipText: {
     fontSize: 14,
     fontFamily: fonts.regular,
     color: '#555555',
   },
-  activityChipTextSelected: {
+  choiceChipTextSelected: {
     fontFamily: fonts.medium,
     color: '#FA5A00',
   },
