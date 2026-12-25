@@ -1,14 +1,19 @@
 # Log Uji Perangkat Lunak: MASEH (Healthy Meal Recommender)
 
-Bahan untuk mengisi Dokumen Uji Perangkat Lunak (DUPL). Isinya hanya pengujian yang benar-benar dijalankan selama sesi pengembangan 13–21 Desember 2026. Sumber datanya adalah skrip tes, keluaran terminal, isi database, dan tangkapan layar dari sesi tersebut.
+Bahan untuk mengisi Dokumen Uji Perangkat Lunak (DUPL). Isinya hanya pengujian yang benar-benar dijalankan selama sesi pengembangan 13–25 Desember 2026. Sumber datanya adalah skrip tes, keluaran terminal, isi database, dan tangkapan layar dari sesi tersebut.
 
 Catatan pembacaan:
 - Semua waktu dalam WIB.
-- Kode yang diuji sudah masuk `main` lewat Pull Request #1 (commit `00bc9e3`).
-- **Uji ulang 21 Des pagi (06.48–06.57):** semua butir uji lewat layar (UI) dijalankan ulang pada kode `main`, sekaligus mengambil screenshot ke `docs/screenshots/` (lihat [screenshots/daftar-screenshot.md](screenshots/daftar-screenshot.md)).
+- Kode yang diuji sudah masuk `main` lewat Pull Request #1 (commit `00bc9e3`). Perubahan 23–25 Des (halaman Notification, Personal Details, kartu sukses, serta kartu sukses dan tombol Recipe di Chat AI) masuk lewat Pull Request #5–#7. Kode terakhir yang diuji adalah `cffa5df`.
+- **Uji ulang 21 Des pagi (06.48–06.57):** semua butir uji lewat layar (UI) dijalankan ulang pada kode `main`, sekaligus mengambil screenshot ke `docs/screenshots/`. Screenshot ini sudah diganti dengan hasil uji ulang 25 Des.
   - Butir yang dulu bertanda (pra-merge), yaitu yang diuji sebelum branch digabung, kini juga sudah diuji ulang. Tanda itu dihapus dan pengamatannya diganti dengan hasil uji ulang. Pengamatan yang berbeda dari catatan lama dirangkum di bagian 4.1.
   - Butir uji API tidak diulang, kecuali 15 jalur white box `POST /api/meals/log` (lihat [whitebox.md](whitebox.md)).
-- **Pengujian unit** (white box dan pengujian kelas) dikerjakan 21 Des pagi: [whitebox.md](whitebox.md) dan [unit-test.md](unit-test.md).
+- **Uji ulang 25 Des pagi (10.18–10.36):** semua butir uji lewat layar dijalankan ulang pada kode `main` `cffa5df`, dan semua screenshot di `docs/screenshots/` diganti (lihat [screenshots/daftar-screenshot.md](screenshots/daftar-screenshot.md)).
+  - Uji AI (DUPL-05 dan DUPL-07 no. 12) dijalankan dua kali, karena jawaban AI berbeda di tiap percobaan.
+  - Butir uji API ikut diulang bila ada di skrip uji (DUPL-11 no. 6–8 dan 15 jalur white box); butir API lainnya tidak diulang.
+  - Perbedaan dengan hasil 21 Des dirangkum di bagian 4.2.
+- **Pengujian unit** (white box dan pengujian kelas) dikerjakan 21 Des pagi: [whitebox.md](whitebox.md) dan [unit-test.md](unit-test.md). Diulang 25 Des pada kode `cffa5df`: 38 kasus uji kelas dan 15 jalur white box lolos. File yang diuji (`server/routes/meals.ts` dan `client/models/Ingredient.ts`) tidak berubah sejak 21 Des, jadi kedua dokumen itu tetap berlaku.
+- **Analisis statis 25 Des** (kode `cffa5df`): typecheck client hanya menampilkan 6 error lama di `components/FloatingTabBar.tsx` dan `app/(tabs)/_layout.tsx`; lint client 2 error dan 7 warning lama; typecheck server 0 error.
 - **[PERLU DICEK]** menandai detail yang tidak bisa dipastikan dari catatan sesi.
 
 ---
@@ -26,12 +31,13 @@ Catatan pembacaan:
 2. Rekomendasi menu oleh Chat AI (Sequence Diagram #6)
 3. Mencatat makanan (Log Food: form manual dan daftar "My meals")
 4. Mengedit dan menghapus catatan makanan (geser item, form edit)
-5. Menambahkan rekomendasi AI ke daftar makanan harian ("Add to Daily Meals")
+5. Menambahkan rekomendasi AI ke daftar makanan harian ("Add to Daily Meals", dengan kartu sukses) dan meminta resep menu dari kartu AI (tombol "Recipe")
 6. Melihat riwayat makanan per tanggal dan Calendar (popup Menu Details)
 7. Mengatur target kalori dan nutrisi
 8. Mengatur target hidrasi dan mencatat minum
 9. Mengelola bahan makanan (Ingredients)
-10. Navigasi ke Profile, Personal Details, Feedback, dan notifikasi
+10. Navigasi ke Profile, Feedback, dan halaman Notification
+11. Mengubah Personal Details: Age, Diet Goal, dan Activity Level
 
 **Tech stack:**
 
@@ -40,7 +46,7 @@ Catatan pembacaan:
 | Client (mobile) | Expo SDK 58 (`expo ~58.0.22`), React Native 0.88.1, React 19.3, Expo Router `~58.0.29`, TypeScript `~6.0.3`, `expo-secure-store` (sesi login), `@expo/vector-icons` |
 | Server (backend) | Node.js, Express `^5.2.1`, TypeScript, `tsx` (dev), `jsonwebtoken` (JWT), `bcryptjs` (hash password), `mysql2` |
 | Database | MySQL/MariaDB (XAMPP), database `maseh_db` |
-| AI | OpenRouter API, dipanggil dari `server/models/Sistem_AI.ts` lewat `server/services/openrouter.ts`. `OPENROUTER_MODEL` di `server/.env` kosong (dicek 21 Des), jadi dipakai model default di kode: `meta/muse-ember-1.1:free` (utama) dan `nvidia/nemotron-3.5-super-vl:free` (cadangan bila model utama gagal). Default ini tidak berubah sejak commit `9fb4b9a` (13 Des). Model mana yang menjawab tiap permintaan tidak tercatat |
+| AI | OpenRouter API, dipanggil dari `server/models/Sistem_AI.ts` lewat `server/services/openrouter.ts`. `OPENROUTER_MODEL` di `server/.env` kosong (dicek 21 Des), jadi dipakai model default di kode: `meta/muse-ember-1.1:free` (utama) dan `nvidia/nemotron-3.5-super-vl:free` (cadangan bila model utama gagal). Default ini tidak berubah sejak commit `9fb4b9a` (13 Des), dan `OPENROUTER_MODEL` masih kosong saat dicek 25 Des. Model yang menjawab pada 13–21 Des tidak tercatat. Pada 23 Des, model utama menolak semua permintaan dengan `404: This model is unavailable for free`, sehingga semua jawaban yang tercatat 23 Des datang dari model cadangan (dilihat dari field `model` di respons OpenRouter; lihat bug no. 11). Batas waktu menunggu jawaban AI: 45 detik sampai 23 Des, lalu 75 detik di server dan 90 detik di aplikasi sejak commit `78597ed` |
 
 ---
 
@@ -53,11 +59,12 @@ Catatan pembacaan:
 | Sistem operasi | Windows 11 Home Single Language (10.0.26300) |
 | Node.js | v22.19.0 |
 | Expo CLI / Metro | dari Expo SDK 58. Aplikasi dijalankan versi web: `npx expo start --web --port 8099` |
-| Browser | Google Chrome 159.0.8154.112, dikendalikan otomatis |
+| Browser | Google Chrome 159.0.8154.112 (sampai 21 Des) dan 159.0.8154.113 (uji ulang 25 Des), dikendalikan otomatis |
 | Otomasi UI | `playwright-core` 1.66.1 (skrip Node.js) |
-| Server API | Express di port 5000 (`npm run dev`). Pada 13 Des tes AI, dan pada uji ulang 21 Des, memakai server terpisah di port 5055 |
+| Server API | Express di port 5000 (`npm run dev`). Pada 13 Des tes AI, pada uji 23 Des, dan pada uji ulang 21 dan 25 Des, memakai server terpisah di port 5055 |
 | Database | MariaDB 10.4.32 (XAMPP) di 127.0.0.1:3306 |
 | Database uji ulang 21 Des | MariaDB XAMPP gagal start pada 21 Des pagi karena redo log InnoDB-nya rusak ("Missing MLOG_CHECKPOINT"). Uji ulang memakai **salinan** database: folder data disalin, `maseh_db` di-dump dalam mode pemulihan, lalu diimpor ke instance MariaDB 10.4.32 terpisah di port 3307. Folder data XAMPP asli tidak diubah |
+| Database uji 23 dan 25 Des | Instance MariaDB 10.4.32 terpisah di port 3307 lagi, diisi dari dump 21 Des. Tujuannya agar database XAMPP yang dipakai sehari-hari tidak tersentuh oleh tes. Tes memakai akun sementara yang dibuat dan dihapus oleh skrip |
 | Uji API | `curl` dan `fetch` Node.js |
 | Unit test | Jest 30.5.2 dengan `jest-expo` 58.0.17 (preset `jest-expo/node`) |
 | Analisis statis | `npx tsc --noEmit` (typecheck) dan `npx expo lint` |
@@ -72,8 +79,9 @@ Catatan pembacaan:
 2. **Black box lewat API:** request HTTP langsung ke endpoint server, dengan data valid maupun salah, lalu memeriksa kode status dan isi respons.
 3. **Pemeriksaan database:** setelah aksi di UI atau API, isi tabel (`log_kalender`, `menu_makanan`, `kebutuhan_nutrisi`, `log_asupan_air`) dicek dengan query SQL.
 4. **Analisis statis:** typecheck dan lint setiap kali kode berubah.
+5. **Diagnosis AI langsung di server (23 Des):** skrip memanggil `Sistem_AI.processQuery()` berulang kali, tanpa lewat layar, dengan pertanyaan dan data profil yang mirip akun pengguna (alergi udang dan kacang tanah, tidak suka pare dan terong, telur kedaluwarsa hari ini). Yang dicatat untuk tiap jawaban: ada tidaknya kartu menu (`recipe`), model yang menjawab, dan lama jawaban. Dipakai untuk mencari penyebab bug no. 10 dan 11.
 
-Pengujian dijalankan oleh asisten AI (Claude Code) memakai skrip otomatis, bukan diklik manual. Akun yang dipakai: akun demo `demo@example.com` (Haiqal Demo) dan akun sementara `tes-merge-1/2`, `tes-target-1/2`, `tes-login-1` `@example.com`. Pada uji ulang 21 Des ditambah `tes-dupl-1` sampai `tes-dupl-5` dan `tes-wb-1` `@example.com`. Akun sementara dihapus setelah tes selesai.
+Pengujian dijalankan oleh asisten AI (Claude Code) memakai skrip otomatis, bukan diklik manual. Akun yang dipakai: akun demo `demo@example.com` (Haiqal Demo) dan akun sementara `tes-merge-1/2`, `tes-target-1/2`, `tes-login-1` `@example.com`. Pada uji ulang 21 Des ditambah `tes-dupl-1` sampai `tes-dupl-5` dan `tes-wb-1` `@example.com`, dan pada 23 dan 25 Des ditambah `tes-nav-1` dan `tes-pd-1` `@example.com`. Akun sementara dihapus setelah tes selesai.
 
 Metode tambahan pada 21 Des: **white box** (basis path testing, 15 jalur) dan **pengujian kelas** dengan Jest (38 kasus).
 
@@ -85,14 +93,15 @@ Metode tambahan pada 21 Des: **white box** (basis path testing, 15 jalur) dan **
 |---|---|---|
 | DUPL-01 | Registrasi & Login | `client/app/login.tsx`, `client/app/register.tsx`, `client/components/LoginForm.tsx`, `client/components/RegisterForm.tsx`, `client/services/session.ts`, `server/routes/auth.ts` |
 | DUPL-02 | Rekomendasi Menu oleh Chat AI | `server/models/Sistem_AI.ts`, `server/models/Preferensi.ts`, `server/models/Bahan_Makanan.ts`, `server/models/Kebutuhan_Nutrisi.ts`, `server/routes/chat.ts`, `server/database/seed-rekomendasi.js`, `client/services/chat.ts` |
-| DUPL-03 | Mencatat Makanan (Log Food) | `client/app/(tabs)/meals.tsx`, `client/components/log-food/LogFoodSheet.tsx`, `client/components/log-food/NewMealForm.tsx`, `client/components/log-food/MealOptionCard.tsx`, `client/services/meals.ts`, `server/routes/meals.ts` |
+| DUPL-03 | Mencatat Makanan (Log Food) | `client/app/(tabs)/meals.tsx`, `client/components/log-food/LogFoodSheet.tsx`, `client/components/log-food/NewMealForm.tsx`, `client/components/log-food/MealOptionCard.tsx`, `client/shared/SuccessPopup.tsx`, `client/services/meals.ts`, `server/routes/meals.ts` |
 | DUPL-04 | Mengedit & Menghapus Catatan Makanan | `client/components/meals/EditMealSheet.tsx`, `client/components/meals/MealItem.tsx`, `client/components/meals/MealGroup.tsx`, `client/shared/SwipeableRow.tsx`, `server/routes/meals.ts` |
-| DUPL-05 | Menambahkan Rekomendasi AI ke Daily Meals | `client/app/(tabs)/chat.tsx`, `client/components/chat/RecipeCard.tsx`, `client/components/chat/MessageBubble.tsx`, `client/contexts/MealsContext.tsx` |
+| DUPL-05 | Menambahkan Rekomendasi AI ke Daily Meals & Meminta Resep | `client/app/(tabs)/chat.tsx`, `client/components/chat/RecipeCard.tsx`, `client/components/chat/MessageBubble.tsx`, `client/components/chat/ChatInput.tsx`, `client/shared/SuccessPopup.tsx`, `client/contexts/MealsContext.tsx`, `client/services/chat.ts`, `client/services/meals.ts`, `server/models/Sistem_AI.ts`, `server/routes/chat.ts`, `server/services/openrouter.ts` |
 | DUPL-06 | Riwayat per Tanggal & Calendar | `client/app/(tabs)/calendar.tsx`, `client/components/calendar/MenuDetailsSheet.tsx`, `client/components/meals/DateSelector.tsx`, `server/routes/meals.ts` |
 | DUPL-07 | Mengatur Target Kalori & Nutrisi | `client/shared/EditCaloriesSheet.tsx`, `client/components/MyTargetCard.tsx`, `client/app/(tabs)/index.tsx`, `client/app/(tabs)/meals.tsx`, `server/routes/meals.ts`, `server/routes/profile.ts`, `server/models/Kebutuhan_Nutrisi.ts` |
 | DUPL-08 | Mengatur Target Hidrasi & Mencatat Minum | `client/components/health/EditTargetSheet.tsx`, `client/app/(tabs)/health.tsx`, `client/services/hydration.ts`, `server/routes/hydration.ts` |
 | DUPL-09 | Mengelola Bahan Makanan (Ingredients) | `client/components/ingredients/IngredientsSheet.tsx`, `client/components/ingredients/IngredientForm.tsx`, `client/components/ingredients/IngredientRow.tsx`, `server/routes/ingredients.ts` |
-| DUPL-10 | Navigasi Profile, Feedback & Notifikasi | `client/app/(tabs)/_layout.tsx`, `client/shared/MainHeader.tsx`, `client/app/profile.tsx`, `client/app/feedback.tsx` |
+| DUPL-10 | Navigasi Profile, Feedback & Notifikasi | `client/app/(tabs)/_layout.tsx`, `client/app/_layout.tsx`, `client/shared/MainHeader.tsx`, `client/app/notification.tsx`, `client/components/notification/NotificationFilter.tsx`, `client/components/profile/ProfileHeader.tsx`, `client/app/profile.tsx`, `client/app/feedback.tsx` |
+| DUPL-11 | Mengubah Personal Details (Age, Diet Goal, Activity Level) | `client/components/PersonalDetailsSheet.tsx`, `client/models/PersonalDetails.ts`, `client/app/profile.tsx`, `server/routes/profile.ts` |
 
 ---
 
@@ -102,7 +111,7 @@ Nomor butir berurutan dalam satu use case, dan nama screenshot mengikuti nomor i
 
 ### DUPL-01 Registrasi & Login
 
-Alur yang diuji: membuka aplikasi tanpa login, mendaftar akun baru, diarahkan ke Login, lalu masuk ke Home. Waktu uji: 20 Des 23:30–23:36 dan 21 Des 00:02 (login), serta 21 Des 00:35 (registrasi, setelah perbaikan login dari branch `database` digabung). Layar 390×844. Uji ulang 21 Des 06:48: semua butir UI memberi hasil yang sama.
+Alur yang diuji: membuka aplikasi tanpa login, mendaftar akun baru, diarahkan ke Login, lalu masuk ke Home. Waktu uji: 20 Des 23:30–23:36 dan 21 Des 00:02 (login), serta 21 Des 00:35 (registrasi, setelah perbaikan login dari branch `database` digabung). Layar 390×844. Uji ulang 21 Des 06:48: semua butir UI memberi hasil yang sama. Uji ulang 25 Des 10:18–10:19 (kode `cffa5df`, akun `tes-login-1`): hasilnya sama.
 
 **Kasus Data Normal**
 
@@ -153,14 +162,14 @@ Tombol chat di layar diuji di DUPL-05.
 
 ### DUPL-03 Mencatat Makanan (Log Food)
 
-Alur yang diuji: membuka Meals, menekan Log Meals, lalu mencatat makanan lewat form "Add new meals" atau daftar "My meals". Datanya tersimpan ke tabel `log_kalender` dan `menu_makanan`. Waktu uji: UI 20 Des 23:36 dan 21 Des 00:02 (390×844); API 20 Des 23:30 dengan dua akun sementara. Uji ulang UI 21 Des 06:49 (akun `tes-dupl-1`): hasil sama, kecuali teks pesan di no. 14 (lihat 4.1).
+Alur yang diuji: membuka Meals, menekan Log Meals, lalu mencatat makanan lewat form "Add new meals" atau daftar "My meals". Datanya tersimpan ke tabel `log_kalender` dan `menu_makanan`. Waktu uji: UI 20 Des 23:36 dan 21 Des 00:02 (390×844); API 20 Des 23:30 dengan dua akun sementara. Uji ulang UI 21 Des 06:49 (akun `tes-dupl-1`): hasil sama, kecuali teks pesan di no. 14 (lihat 4.1). Uji ulang 25 Des 10:22–10:25 (kode `cffa5df`, akun `tes-dupl-1`): hasilnya sama. Sejak 23 Des, menyimpan makanan memunculkan kartu sukses, jadi no. 2 juga memeriksa kartu itu dan ditambah no. 15 (lihat 4.2).
 
 **Kasus Data Normal**
 
 | No | Data Masukan / Aksi | Yang Diharapkan | Pengamatan (hasil yang dilihat) | Kesimpulan | Screenshot |
 |---|---|---|---|---|---|
 | 1 | Buka Meals dengan akun baru | Daftar kosong dengan pesan | "No meals logged for this day yet." | Diterima | DUPL-03_01.png |
-| 2 | Log Meals → Lunch → Add new meals: "Tes Bubur", 200 kkal, porsi 2, protein 10.5, carbs 30, fats 5 → Add to Lunch | Tersimpan sebagai 400 Kcal (200 × 2) | Item "Tes Bubur 400 Kcal" tampil. Di database: lunch, porsi 2.00, menu 200 kkal, kategori "Manual", tersimpan di My meals | Diterima | DUPL-03_02.png |
+| 2 | Log Meals → Lunch → Add new meals: "Tes Bubur", 200 kkal, porsi 2, protein 10.5, carbs 30, fats 5 → Add to Lunch, lalu tap OK di kartu sukses | Tersimpan sebagai 400 Kcal (200 × 2). Sejak 23 Des: muncul kartu sukses, dan OK hanya menutup kartu | Item "Tes Bubur 400 Kcal" tampil. Di database: lunch, porsi 2.00, menu 200 kkal, kategori "Manual", tersimpan di My meals. Uji ulang 25 Des: kartu "Your food is added to daily meals" dengan tombol Cancel dan OK muncul; setelah OK kartu tertutup dan Tes Bubur tetap ada | Diterima | DUPL-03_02.png, DUPL-03_02b.png |
 | 3 | Log Meals → Breakfast → tap "+" pada "Tes Bubur 200 Kcal / Portion" di My meals | Tercatat satu item baru | Dua item Tes Bubur tampil | Diterima | DUPL-03_03.png |
 | 4 | API `POST /api/meals/log`: Sup Ayam 200 kkal, porsi 2, `saveToMyMeals: true` | HTTP 201, kalori 400, menu tersimpan di My meals | 201; calories 400; perPortion.calories 200; savedMeal dibuat | Diterima | – (uji API) |
 | 5 | API `POST /api/meals/log` memakai `menuId` dari My meals | HTTP 201 | 201 | Diterima | – (uji API) |
@@ -178,6 +187,7 @@ Alur yang diuji: membuka Meals, menekan Log Meals, lalu mencatat makanan lewat f
 | 12 | API catat dengan `source: "x"` | Ditolak | HTTP 400. Diulang 21 Des sebagai white box Path 13: 400 "Sumber makanan tidak valid." | Diterima | – (uji API) |
 | 13 | API: akun B mengambil daftar makanan pada tanggal milik akun A | Data akun A tidak terlihat | Daftar akun B kosong | Diterima | – (uji API) |
 | 14 | Buka Meals saat server mati, lalu tap "Try again" setelah server hidup | Pesan gagal muat, lalu data tampil | "Gagal terhubung ke server. Pastikan backend aktif." dan tombol "Try again" tampil; setelah Try again ketiga item tampil | Diterima | DUPL-03_14.png, DUPL-03_14b.png |
+| 15 | (sejak 23 Des) Log Meals → Snack → Add new meals: "Tes Batal" 123 kkal → Add to Snack, lalu tap Cancel di kartu sukses | Makanan batal ditambahkan: hilang dari daftar dan dari database | Sebelum Cancel ada 1 item "Tes Batal"; setelah Cancel 0 item, dan tidak ada baris "Tes Batal" di `log_kalender` | Diterima | DUPL-03_15.png |
 
 ### DUPL-04 Mengedit & Menghapus Catatan Makanan
 
@@ -185,6 +195,7 @@ Alur yang diuji: tap item untuk membuka form Edit Meal, atau geser item ke kiri 
 - **UI setelah merge:** 20 Des 23:36 dan 21 Des 00:02.
 - **API:** 20 Des 23:30.
 - **Uji ulang UI:** 21 Des 06:50–06:53, akun `tes-dupl-1` (no. 19: `tes-dupl-2`, layar 360×740). Butir no. 4–8 dan 16–20 dulu diuji sebelum merge (20 Des 21:58–22:14, data contoh di memori). Sekarang semuanya diuji pada kode `main` dengan data dari database, sehingga data dan sebagian pesannya berubah (lihat 4.1).
+- **Uji ulang 25 Des:** 10:22–10:25 (kode `cffa5df`, akun yang sama). Hasilnya sama, termasuk angka KCAL LEFT (1.150 → 1.110 di no. 5 dan 1.310 di no. 18).
 
 **Kasus Data Normal**
 
@@ -218,33 +229,43 @@ Alur yang diuji: tap item untuk membuka form Edit Meal, atau geser item ke kiri 
 | 21 | API PUT dengan porsi 0, tanpa porsi, nama " ", kalori -1, mealType "x", atau tanpa menu | Ditolak | Keenamnya HTTP 400 | Diterima | – (uji API) |
 | 22 | API: akun B mengedit dan menghapus catatan milik akun A | Ditolak | HTTP 404 untuk edit maupun hapus | Diterima | – (uji API) |
 
-### DUPL-05 Menambahkan Rekomendasi AI ke Daily Meals
+### DUPL-05 Menambahkan Rekomendasi AI ke Daily Meals & Meminta Resep
 
-Alur yang diuji: meminta rekomendasi di Chat, tap "Add to Daily Meals", lalu otomatis pindah ke halaman Meals hari ini dengan menu yang tersimpan ke database. Waktu uji: 20 Des 23:36 dan 21 Des 00:02, memakai AI sungguhan. No. 5 dulu diuji sebelum merge (20 Des 22:23). Uji ulang semua butir: 21 Des 06:57 (akun `tes-dupl-4`, AI sungguhan), hasilnya sama.
+Alur yang diuji: meminta rekomendasi di Chat, lalu tap "Add to Daily Meals" pada kartu menu. Sejak 23 Des (commit `78597ed`, PR #7), pengguna **tetap di Chat** dan muncul kartu sukses; menu tetap otomatis tersimpan sebagai makanan hari ini dan tampil di Meals. Pada hari yang sama ditambahkan tombol "Recipe": kolom pesan terisi permintaan resep lalu terkirim otomatis, dan AI membalas dengan bahan serta langkah memasak. Semua butir memakai AI sungguhan. Waktu uji:
+- **Alur lama (pindah ke Meals):** 20 Des 23:36, 21 Des 00:02, dan uji ulang 21 Des 06:57 (lihat 4.1 dan 4.2).
+- **Alur baru:** 23 Des, tiga kali selama pengembangan (akun `tes-dupl-4` dan `tes-dupl-5`). Kegagalan yang muncul saat itu dicatat sebagai bug no. 10 dan 11.
+- **Uji ulang 25 Des:** dua kali pada kode `cffa5df`, yaitu percobaan 1 pukul 10:28–10:33 dan percobaan 2 pukul 10:34–10:36. Jawaban AI berbeda di tiap percobaan, jadi hasil butir yang bergantung pada AI ditulis untuk keduanya. Screenshot utama berasal dari percobaan 1, ditambah DUPL-05_10b dan DUPL-05_11b dari percobaan 2.
+
+Nomor 1–6 adalah butir lama. Nomor 7–11 ditambahkan untuk alur baru, sehingga nomornya tidak berurutan di dalam tabel.
 
 **Kasus Data Normal**
 
 | No | Data Masukan / Aksi | Yang Diharapkan | Pengamatan (hasil yang dilihat) | Kesimpulan | Screenshot |
 |---|---|---|---|---|---|
-| 1 | Buka Meals hari kemarin, lalu ke Chat: "Rekomendasikan satu menu makan malam tinggi protein, saya tidak punya alergi", tekan tombol kirim | Kartu resep dengan tombol "Add to Daily Meals" | Muncul kartu resep. 20 Des: "Dada ayam panggang dengan quinoa dan sayuran rebus" 450 kkal. 21 Des 00:02: "Daging Sapi Panggang, Kentang Rebus, dan Nasi" 720 kkal. 21 Des 06:57: "Ayam Panggang Madu dengan Tempe dan Sayuran" 420 kkal | Diterima | DUPL-05_01.png |
-| 2 | Tap "Add to Daily Meals" | Pindah ke Meals **hari ini** (bukan kemarin), menu tampil dan tersimpan dengan kategori AI | Pindah ke `/meals` dengan tanggal "Today" dan menu tampil. Database 21 Des 06:57: tanggal 2026-12-21, dinner, 420 kkal, 32 / 35 / 15 g, kategori "Rekomendasi AI" | Diterima | DUPL-05_02.png |
-| 3 | Kembali ke Chat, tap "Added to Daily Meals" | Tidak tersimpan dobel | Hanya 1 request POST, item tetap 1 | Diterima | DUPL-05_03.png |
-| 4 | Hapus menu AI di Meals, lalu kembali ke Chat | Tombol kembali menjadi "Add to Daily Meals" | Tombol "Add to Daily Meals" muncul lagi | Diterima | DUPL-05_04.png |
-| 5 | Buka form edit menu dari AI | Nama dan makro terisi dari AI | "Ayam Panggang Madu dengan Tempe dan Sayuran", Calories 420, Portion 1, 32 / 35 / 15 g, sama dengan kartu AI | Diterima | DUPL-05_05.png |
+| 1 | Buka Meals hari kemarin, lalu ke Chat: "Rekomendasikan satu menu makan malam tinggi protein, saya tidak punya alergi", tekan tombol kirim | Kartu menu dengan tombol "Add to Daily Meals" dan "Recipe" | Kartu muncul. 21 Des 06:57: "Ayam Panggang Madu dengan Tempe dan Sayuran" 420 kkal. 25 Des percobaan 1: "Ikan salmon panggang dengan quinoa dan brokoli" 450 kkal, protein 30 g; percobaan 2: "Dada Ayam Panggang Tempe & Brokoli" 450 kkal, protein 38 g | Diterima | DUPL-05_01.png |
+| 2 | Tap "Add to Daily Meals", lalu OK di kartu sukses | Sejak 23 Des: tetap di Chat, muncul kartu sukses, dan menu tersimpan untuk **hari ini** dengan kategori AI. OK menutup kartu dan tombol berubah menjadi "Added to Daily Meals" | URL tetap `/chat` dan kartu "Your food is added to daily meals" muncul. Database 25 Des percobaan 1: tanggal 2026-12-25, dinner, porsi 1, 450 kkal, 30 / 35 / 18 g, kategori "Rekomendasi AI". Setelah OK kartu tertutup dan tombol menjadi "Added to Daily Meals". (Sampai 21 Des aplikasi pindah ke halaman Meals, lihat 4.2) | Diterima | DUPL-05_02.png, DUPL-05_02b.png |
+| 3 | Tap "Added to Daily Meals" | Tidak tersimpan dobel. Sejak 23 Des juga tidak pindah halaman | Total 1 request POST, URL tetap `/chat`, kartu sukses tidak muncul lagi | Diterima | DUPL-05_03.png |
+| 4 | Hapus menu AI di Meals, lalu kembali ke Chat | Tombol kembali menjadi "Add to Daily Meals" | Tombol "Add to Daily Meals" muncul lagi; database kosong | Diterima | DUPL-05_04.png |
+| 5 | Buka form edit menu dari AI | Nama dan makro terisi dari AI | 25 Des percobaan 1: "Ikan salmon panggang dengan quinoa dan brokoli", Calories 450, Portion 1, 30 / 35 / 18 g, sama dengan kartu AI | Diterima | DUPL-05_05.png |
+| 7 | (sejak 23 Des) Setelah no. 3, kembali ke Meals lewat tombol kembali di Chat. Sebelum pindah ke Chat, Meals sedang menampilkan hari kemarin | Meals menampilkan **hari ini** dengan menu AI | URL `/meals`, tanggal "25 December 2026" (hari ini), menu AI tampil satu kali di DINNER | Diterima | DUPL-05_07.png |
+| 9 | (sejak 23 Des) Tap "Recipe" pada kartu menu | Kolom pesan langsung terisi permintaan resep untuk menu itu | Kolom berisi `Berikan resep untuk membuat "Ikan salmon panggang dengan quinoa dan brokoli" (1 porsi): bahan-bahan beserta takarannya dan langkah-langkah memasaknya.` | Diterima | DUPL-05_09.png |
+| 10 | Lanjutan no. 9: tunggu tanpa menekan apa pun | Pesan terkirim otomatis (kolom kosong lagi), lalu AI membalas resep berisi **Bahan:** dan **Cara membuat:** dengan langkah bernomor, tanpa kartu menu baru | Di kedua percobaan pesan terkirim otomatis: 1 request `POST /api/chat`, kolom kosong lagi. Percobaan 1: balasan "Terjadi kesalahan pada sistem, coba lagi nanti.", dan log server berisi "Jawaban AI terpotong karena melebihi max_tokens" (bug no. 13). Percobaan 2: balasan berisi Bahan (dada ayam 150 gram, tempe 50 gram, brokoli 100 gram, dan lainnya) serta 5 langkah Cara membuat, tanpa kartu baru. 23 Des: gagal sekali karena bug no. 10, lalu lolos dua kali | **Ditolak** pada percobaan 1, Diterima pada percobaan 2 (lihat bagian 6) | DUPL-05_10.png, DUPL-05_10b.png |
+| 11 | (sejak 23 Des) Setelah balasan resep, kirim "Buatkan dinner" | Kartu menu baru muncul: kalimat santai tetap dianggap permintaan menu, bukan permintaan resep | Percobaan 1: kartu "Ayam dada panggang dengan kentang rebus dan kacang hijau" 420 kkal muncul (ada 2 tombol "Add to Daily Meals"), tetapi kartunya berada di bawah layar karena daftar chat tidak bergulir sampai akhir (bug no. 12). Percobaan 2: hanya teks, tanpa kartu. AI menulis "recipe: Ikan Salmon Panggang Kentang & Asparagus" dan "proteinTarget: 30 gram" di dalam teks (bug no. 11). 23 Des: juga gagal sekali, hanya teks tanpa kartu | Diterima pada percobaan 1, **Ditolak** pada percobaan 2 (lihat bagian 6) | DUPL-05_11.png, DUPL-05_11b.png |
 
 **Kasus Data Salah / Edge Case**
 
 | No | Data Masukan / Aksi | Yang Diharapkan | Pengamatan | Kesimpulan | Screenshot |
 |---|---|---|---|---|---|
-| 6 | Tap "Add to Daily Meals" saat server tidak bisa dihubungi | Pesan muncul, tetap di Chat | Dialog berisi "Gagal", halaman tetap di Chat | Diterima | DUPL-05_06.png |
+| 6 | Tap "Add to Daily Meals" saat server tidak bisa dihubungi | Pesan muncul, tetap di Chat | Dialog "Gagal menyimpan / Gagal terhubung ke server. Pastikan backend aktif.", tetap di `/chat`, kartu sukses tidak muncul | Diterima | DUPL-05_06.png |
+| 8 | (sejak 23 Des) Tap "Add to Daily Meals", lalu Cancel di kartu sukses | Menu batal ditambahkan, tombol kembali "Add to Daily Meals", tetap di Chat | Sebelum Cancel database berisi menu AI. Setelah Cancel: 1 request DELETE, database kosong, tombol kembali "Add to Daily Meals", URL tetap `/chat` | Diterima | DUPL-05_08.png |
 
 Catatan:
 - Pada percobaan 20 Des, butir 2 tercatat gagal. Penyebabnya skrip tes: menu dari AI kebetulan juga 450 Kcal, sehingga skrip menemukan dua item "450". Tangkapan layar menunjukkan kedua item tampil benar, dan pengulangan 21 Des lolos.
-- Kartu resep pada uji ulang no. 1 menampilkan target protein "32g / 30g" untuk akun yang memakai target bawaan. Angka 30 g ini tidak sesuai aturan aplikasi dan dicatat sebagai temuan di DUPL-07 no. 19.
-
+- Kartu menu no. 1 menampilkan target protein "30g" untuk akun yang memakai target bawaan (21 Des: "32g / 30g"; 25 Des, kedua percobaan: 30 g). Angka ini tidak sesuai aturan aplikasi dan dicatat sebagai temuan di DUPL-07 no. 19.
+- Pengguna melaporkan sudah mencoba kartu menu dan tombol Recipe di HP setelah kuota AI reset (sebelum 25 Des), dan keduanya berjalan. Percobaan itu dilakukan pengguna sendiri, bukan oleh skrip uji, jadi tidak dicatat sebagai butir uji.
 ### DUPL-06 Riwayat per Tanggal & Calendar
 
-Alur yang diuji: berpindah tanggal di halaman Meals, lalu membuka popup Menu Details di Calendar. Waktu uji: 20 Des 23:36 dan 21 Des 00:02. No. 2 dulu diuji sebelum merge (20 Des 22:40). Uji ulang semua butir: 21 Des 06:52 (akun `tes-dupl-1`), hasilnya sama.
+Alur yang diuji: berpindah tanggal di halaman Meals, lalu membuka popup Menu Details di Calendar. Waktu uji: 20 Des 23:36 dan 21 Des 00:02. No. 2 dulu diuji sebelum merge (20 Des 22:40). Uji ulang semua butir: 21 Des 06:52 (akun `tes-dupl-1`), hasilnya sama. Uji ulang 25 Des sekitar 10:24 (kode `cffa5df`): hasilnya sama, dengan tanggal Calendar di no. 3 menjadi 25 Dec 2026.
 
 **Kasus Data Normal**
 
@@ -252,7 +273,7 @@ Alur yang diuji: berpindah tanggal di halaman Meals, lalu membuka popup Menu Det
 |---|---|---|---|---|---|
 | 1 | Di Meals, tap "Previous day" | Hari kemarin kosong | "No meals logged for this day yet." | Diterima | DUPL-06_01.png |
 | 2 | Catat "Bakso" (350 kkal) di hari kemarin, lalu tap "Next day" | Bakso hanya muncul di hari kemarin | Bakso ada di hari kemarin (database: 2026-12-20), tidak ada di hari ini | Diterima | DUPL-06_02.png, DUPL-06_02b.png |
-| 3 | Buka Calendar, tap tanggal makanan dicatat (20 Dec 2026; uji ulang: 21 Dec 2026) | Popup Menu Details berisi makanan tanggal itu dari database | Popup menampilkan "Tes Bubur" (uji ulang: "Tes Bubur" 450 kkal dan "Banana Split" 240 kkal); tombol Done menutup popup | Diterima | DUPL-06_03.png |
+| 3 | Buka Calendar, tap tanggal makanan dicatat (20 Dec 2026; uji ulang: 21 dan 25 Dec 2026) | Popup Menu Details berisi makanan tanggal itu dari database | Popup menampilkan "Tes Bubur" (uji ulang 21 dan 25 Des: "Tes Bubur" 450 kkal dan "Banana Split" 240 kkal, total 690 kkal); tombol Done menutup popup | Diterima | DUPL-06_03.png |
 
 **Kasus Data Salah / Edge Case**
 
@@ -264,6 +285,7 @@ Alur yang diuji: membuka form "Edit Calories & Nutrients" dari ring kalori di Ho
 - **UI:** 20 Des 23:59 dan 21 Des 00:12, layar 390×844 dan 360×640 (hasilnya sama di kedua ukuran).
 - **API:** 20 Des 23:53.
 - **Uji ulang UI:** 21 Des 06:55 (akun `tes-dupl-3`; no. 12 dengan akun `tes-dupl-5` pada 06:57), layar 390×844. Hasilnya sama. Pada uji ulang ini juga ditemukan butir baru no. 19.
+- **Uji ulang 25 Des:** 10:25–10:28 (kode `cffa5df`, akun `tes-dupl-3`): no. 1–5 dan 13–15 hasilnya sama. No. 12 (akun `tes-dupl-5`): percobaan 1 (10:33) tidak bisa dijalankan karena jawaban AI terpotong (bug no. 13), percobaan 2 (10:36) lolos. No. 19 tetap Ditolak.
 
 **Kasus Data Normal**
 
@@ -280,7 +302,7 @@ Alur yang diuji: membuka form "Edit Calories & Nutrients" dari ring kalori di Ho
 | 9 | API `PUT /api/profile`: caloriesGoal 2000 | Makro dihitung ulang (15/60/25%) | 75 / 300 / 56 | Diterima | – (uji API) |
 | 10 | API: simpan target kedua kali (kalori 1800) | Menimpa data lama, tetap 1 baris | Kalori 1800, 1 baris di `kebutuhan_nutrisi` | Diterima | – (uji API) |
 | 11 | API `PUT /api/profile`: caloriesGoal dikosongkan (null) | Kembali ke target bawaan | isDefault true | Diterima | – (uji API) |
-| 12 | Akun dengan target protein 150 g (lewat `PUT /api/meals/goal` 2400 / 150 / 270 / 80) meminta menu makan malam di Chat AI | Target protein menu mengikuti target pengguna | proteinTarget 45 g (30% dari 150 g, porsi makan malam). Uji ulang 21 Des: kartu "Ikan salmon panggang dengan kentang rebus dan brokoli" menampilkan "48g / 45g" | Diterima | DUPL-07_12.png |
+| 12 | Akun dengan target protein 150 g (lewat `PUT /api/meals/goal` 2400 / 150 / 270 / 80) meminta menu makan malam di Chat AI | Target protein menu mengikuti target pengguna | proteinTarget 45 g (30% dari 150 g, porsi makan malam). Uji ulang 21 Des: kartu "Ikan salmon panggang dengan kentang rebus dan brokoli" menampilkan "48g / 45g". Uji ulang 25 Des percobaan 2: kartu "Dada ayam panggang, kentang rebus, dan brokoli" 720 kkal menampilkan "48g / 45g" | Diterima | DUPL-07_12.png |
 
 **Kasus Data Salah / Edge Case**
 
@@ -292,7 +314,7 @@ Alur yang diuji: membuka form "Edit Calories & Nutrients" dari ring kalori di Ho
 | 16 | API `PUT /api/meals/goal` tanpa token | Ditolak | HTTP 401 | Diterima | – (uji API) |
 | 17 | API PUT dengan kalori 499, kalori 10001, kalori "", protein -1, fats "abc", tanpa carbs, atau tanpa body | Ditolak, target lama tidak berubah | Ketujuhnya HTTP 400, target tetap 2400 | Diterima | – (uji API) |
 | 18 | API: target akun A diubah, lalu target akun B dicek | Akun B tidak terpengaruh | Akun B tetap target bawaan | Diterima | – (uji API) |
-| 19 | (temuan uji ulang 21 Des 06:57) Akun baru yang belum pernah menyimpan target meminta menu makan malam di Chat AI. Meals akun ini memakai target bawaan 2000 kkal / protein 75 g (`isDefault: true`) | Target protein di kartu dihitung dari target pengguna, seperti no. 12: 30% × 75 g = 23 g. Komentar di `Sistem_AI.ts`: "Target protein di kartu resep dihitung dari kebutuhan nutrisi pengguna, bukan tebakan model" | Kartu menampilkan "32g / **30g**". Server hanya mengganti `proteinTarget` jika pengguna punya baris di tabel `kebutuhan_nutrisi`. Akun ini tidak punya (dicek di database), jadi angka 30 g adalah perkiraan model AI dan tidak sama dengan target yang tampil di Home/Meals | **Ditolak** (lihat bagian 6) | DUPL-07_19.png |
+| 19 | (temuan uji ulang 21 Des 06:57) Akun baru yang belum pernah menyimpan target meminta menu makan malam di Chat AI. Meals akun ini memakai target bawaan 2000 kkal / protein 75 g (`isDefault: true`) | Target protein di kartu dihitung dari target pengguna, seperti no. 12: 30% × 75 g = 23 g. Komentar di `Sistem_AI.ts`: "Target protein di kartu resep dihitung dari kebutuhan nutrisi pengguna, bukan tebakan model" | Kartu menampilkan "32g / **30g**". Server hanya mengganti `proteinTarget` jika pengguna punya baris di tabel `kebutuhan_nutrisi`. Akun ini tidak punya (dicek di database), jadi angka 30 g adalah perkiraan model AI dan tidak sama dengan target yang tampil di Home/Meals. Uji ulang 25 Des (kedua percobaan, akun `tes-dupl-4`): kartu tetap menampilkan target 30 g ("30g / 30g" pada percobaan 1) | **Ditolak** (lihat bagian 6) | DUPL-07_19.png |
 
 ### DUPL-08 Mengatur Target Hidrasi & Mencatat Minum
 
@@ -301,6 +323,7 @@ Alur yang diuji: membuka form "Edit Hydration Target" dari ikon pensil di Health
 - **Pengecekan tampilan angka panjang:** 21 Des 00:20.
 - **API:** 20 Des 23:53.
 - **Uji ulang UI:** 21 Des 06:55–06:56 (akun `tes-dupl-3`). Hasilnya sama, termasuk no. 22 yang tetap Ditolak.
+- **Uji ulang 25 Des:** 10:26–10:28 (kode `cffa5df`, akun `tes-dupl-3`). Hasilnya sama, termasuk no. 22 yang tetap Ditolak.
 
 **Kasus Data Normal**
 
@@ -340,7 +363,7 @@ Alur yang diuji: membuka form "Edit Hydration Target" dari ikon pensil di Health
 
 ### DUPL-09 Mengelola Bahan Makanan (Ingredients)
 
-Alur yang diuji: Home → Log Ingredients → Add new ingredients, lalu menghapus bahan dengan menggeser baris. Waktu uji: 20 Des 23:40 (390×844). No. 3 dulu diuji sebelum merge (20 Des 22:07). Uji ulang semua butir: 21 Des 06:53 (akun `tes-dupl-2`), hasilnya sama. Pesan error no. 4 yang dulu tidak tercatat sekarang sudah dicatat.
+Alur yang diuji: Home → Log Ingredients → Add new ingredients, lalu menghapus bahan dengan menggeser baris. Waktu uji: 20 Des 23:40 (390×844). No. 3 dulu diuji sebelum merge (20 Des 22:07). Uji ulang semua butir: 21 Des 06:53 (akun `tes-dupl-2`), hasilnya sama. Pesan error no. 4 yang dulu tidak tercatat sekarang sudah dicatat. Uji ulang 25 Des 10:33 (kode `cffa5df`, akun `tes-dupl-2`): hasilnya sama.
 
 **Kasus Data Normal**
 
@@ -358,13 +381,13 @@ Alur yang diuji: Home → Log Ingredients → Add new ingredients, lalu menghapu
 
 ### DUPL-10 Navigasi Profile, Feedback & Notifikasi
 
-Ini pengecekan singkat bahwa halaman-halaman ini bisa dibuka setelah semua branch digabung. Waktu uji: 20 Des 23:36, 21 Des 00:02, dan 21 Des 00:35. Uji ulang: 21 Des 06:48 (akun `tes-login-1`), hasilnya sama.
+Ini pengecekan singkat bahwa halaman-halaman ini bisa dibuka setelah semua branch digabung. Waktu uji: 20 Des 23:36, 21 Des 00:02, dan 21 Des 00:35. Uji ulang: 21 Des 06:48 (akun `tes-login-1`), hasilnya sama. Halaman Notification ditambahkan dan diuji 23 Des, sebelum di-commit (commit `2cf61c7` pukul 10:51, akun `tes-nav-1`). Uji ulang 25 Des 10:19–10:20 (kode `cffa5df`, akun `tes-nav-1`): no. 2–5 hasilnya sama, sedangkan no. 1 berubah karena ikon lonceng sekarang membuka halaman Notification (lihat 4.2).
 
 **Kasus Data Normal**
 
 | No | Data Masukan / Aksi | Yang Diharapkan | Pengamatan (hasil yang dilihat) | Kesimpulan | Screenshot |
 |---|---|---|---|---|---|
-| 1 | Di Home, ketuk ikon lonceng | Pesan fitur belum tersedia, tetap di Home | Dialog "Fitur notifikasi belum tersedia.", Home tetap tampil | Diterima | DUPL-10_01.png |
+| 1 | Di Home, ketuk ikon lonceng, lalu tap chip "Meals", lalu tombol kembali | Halaman Notification terbuka dengan filter All aktif; chip Meals menjadi aktif; tombol kembali membuka Home | Halaman `/notification` dengan chip All aktif (latar oranye) dan pesan "No notifications yet". Setelah chip Meals ditekan: Meals aktif, All tidak, pesan "No meals notifications yet". Tombol kembali membuka Home. (Sampai 21 Des, ikon lonceng hanya memunculkan dialog "Fitur notifikasi belum tersedia.") | Diterima | DUPL-10_01.png, DUPL-10_01b.png |
 | 2 | Ketuk ikon profil di header | Halaman Profile terbuka | Profile dengan menu Personal Details tampil | Diterima | DUPL-10_02.png |
 | 3 | Di Profile, pilih menu Feedback | Halaman Feedback terbuka | URL berubah ke `/feedback` | Diterima | DUPL-10_03.png |
 | 4 | Buka tab Health | Halaman Health terbuka | Bagian Hydration tampil | Diterima | DUPL-10_04.png |
@@ -373,6 +396,29 @@ Ini pengecekan singkat bahwa halaman-halaman ini bisa dibuka setelah semua branc
 **Kasus Data Salah / Edge Case**
 
 Tidak ada kasus data salah yang diuji untuk use case ini.
+
+### DUPL-11 Mengubah Personal Details (Age, Diet Goal, Activity Level)
+
+Alur yang diuji: Profile → Personal Details → Edit, mengisi Age, Diet Goal, dan Activity Level, lalu Save Update. Datanya disimpan ke tabel `profil` (kolom `usia`, `tujuan` bertipe `varchar(30)`, dan `level_aktivitas`). Fitur ini berasal dari branch `personal-detail-edit` yang digabung 23 Des. Waktu uji: 23 Des, setelah bug no. 9 diperbaiki dan sebelum perbaikannya di-commit (commit `4239c4d` pukul 11:29). Uji ulang 25 Des 10:20–10:22 dan 10:34 (kode `cffa5df`, akun `tes-pd-1`, layar 390×844): hasilnya sama. Uji 10:34 hanya mengulang fitur ini supaya screenshot no. 2 memperlihatkan pesan errornya (sebelumnya pesan berada di bawah layar).
+
+**Kasus Data Normal**
+
+| No | Data Masukan / Aksi | Yang Diharapkan | Pengamatan (hasil yang dilihat) | Kesimpulan | Screenshot |
+|---|---|---|---|---|---|
+| 1 | Akun baru membuka Personal Details | Age, Diet Goal, dan Activity Level masih kosong | Ketiganya tampil "-" | Diterima | DUPL-11_01.png |
+| 4 | Edit: Age 25, Diet Goal "Turun berat", Activity Level Medium → Save Update | Tampil di mode baca dan tersimpan di database | Tampil "Diet Goal Turun berat", "Age 25 yrs", "Activity Level Medium". Database: usia 25, tujuan "Turun berat", level_aktivitas "Sedang" | Diterima | DUPL-11_04.png |
+| 5 | Muat ulang halaman, lalu buka Personal Details lagi | Data tetap | Ketiga nilai tetap sama | Diterima | DUPL-11_05.png |
+| 6 | API `PUT /api/profile` hanya dengan nama dan email, seperti aplikasi versi lama yang belum mengirim field baru | Age, Diet Goal, dan Activity Level di database tidak terhapus | HTTP 200; database tetap usia 25, "Turun berat", "Sedang" | Diterima | – (uji API) |
+| 7 | Kolom `level_aktivitas` diisi nilai lama "Ringan" langsung di database, lalu API `GET /api/profile` | Dibaca sebagai "low" | activityLevel "low" | Diterima | – (uji API) |
+| 9 | Edit: kosongkan Age dan Diet Goal, tap Low yang sedang terpilih untuk membatalkan pilihan → Save Update | Ketiganya kembali kosong | Tampil "-" untuk ketiganya; di database usia, tujuan, dan level_aktivitas NULL | Diterima | DUPL-11_09.png |
+
+**Kasus Data Salah / Edge Case**
+
+| No | Data Masukan / Aksi | Yang Diharapkan | Pengamatan | Kesimpulan | Screenshot |
+|---|---|---|---|---|---|
+| 2 | Age diisi 9 → Save Update | Ditolak di form, tidak ada request ke server | Pesan "Must be 10–120 yrs" di bawah kolom Age; 0 request PUT | Diterima | DUPL-11_02.png |
+| 3 | Age 25 dan Diet Goal 31 karakter → Save Update | Ditolak di form, tidak ada request ke server | Pesan "Max 30 characters" di bawah kolom Diet Goal; 0 request PUT | Diterima | DUPL-11_03.png |
+| 8 | API `PUT /api/profile` dengan activityLevel "extreme" | Ditolak | HTTP 400 "Level aktivitas harus low, medium, atau high." | Diterima | – (uji API) |
 
 ### 4.1 Hasil uji ulang 21 Des yang berbeda dari catatan sebelumnya
 
@@ -392,6 +438,22 @@ Semua butir di bawah tetap **Diterima**. Perbedaannya berasal dari dua hal:
 | DUPL-09 no. 4 | Pesan error tidak tercatat [PERLU DICEK] | "Choose a category", tanpa request ke server | Sekarang tercatat |
 | DUPL-07 no. 19 (baru) | – | Target protein kartu AI 30 g untuk akun bertarget bawaan (seharusnya 23 g) | Butir baru, **Ditolak**. Lihat bagian 6 |
 
+### 4.2 Hasil uji ulang 25 Des yang berbeda dari 21 Des
+
+Perbedaannya berasal dari fitur dan perbaikan yang digabung 23–25 Des (PR #5–#7), dan dari jawaban AI yang selalu berbeda. Kolom "Yang Diharapkan" di butir terkait sudah disesuaikan dengan rancangan baru. Butir yang tidak disebut di sini memberi hasil yang sama dengan 21 Des.
+
+| Butir | Hasil 21 Des | Hasil uji ulang 25 Des | Keterangan |
+|---|---|---|---|
+| DUPL-03 no. 2 | Item tersimpan, tanpa kartu sukses | Item tersimpan dan muncul kartu "Your food is added to daily meals" (Cancel / OK) | Kartu sukses dari branch `success-popup` (23 Des) |
+| DUPL-03 no. 15 (baru) | – | Cancel di kartu sukses membatalkan makanan | Butir baru untuk tombol Cancel |
+| DUPL-05 no. 2 | Pindah ke Meals hari ini; database 2026-12-21, dinner, 420 kkal, kategori "Rekomendasi AI" | Tetap di Chat dengan kartu sukses; database 2026-12-25, dinner, 450 kkal, kategori "Rekomendasi AI" | Rancangan diubah 23 Des (commit `78597ed`). Tampilan Meals hari ini sekarang dicek di no. 7 |
+| DUPL-05 no. 3 | Kembali ke Chat dulu, lalu tap "Added to Daily Meals": tidak dobel | Tap langsung di Chat: tidak dobel dan tidak pindah halaman | Sama dengan di atas |
+| DUPL-05 no. 7–11 (baru) | – | Kembali ke Meals, Cancel, tombol Recipe, dan "Buatkan dinner" | Fitur 23 Des. No. 10 dan 11 hanya lolos di salah satu percobaan (lihat bagian 6) |
+| DUPL-05 no. 1 dan 5, DUPL-07 no. 12 | Menu AI 21 Des (mis. "Ayam Panggang Madu dengan Tempe dan Sayuran") | Menu AI 25 Des (mis. "Ikan salmon panggang dengan quinoa dan brokoli") | Jawaban AI selalu berbeda; perilakunya sama. DUPL-07 no. 12 hanya bisa dijalankan pada percobaan 2 (bug no. 13) |
+| DUPL-06 no. 3 | Calendar 21 Dec 2026 | Calendar 25 Dec 2026 | Tanggal mengikuti hari uji; isinya sama |
+| DUPL-10 no. 1 | Dialog "Fitur notifikasi belum tersedia." | Halaman Notification dengan filter All / Meals / Health | Halaman Notification ditambahkan 23 Des |
+| DUPL-11 (baru) | – | 9 butir Personal Details, semuanya Diterima | Fitur dari branch `personal-detail-edit` (23 Des) |
+
 ---
 
 ## 5. Bug yang Ditemukan
@@ -406,6 +468,11 @@ Semua butir di bawah tetap **Diterima**. Perbedaannya berasal dari dua hal:
 | 6 | Edit Hydration Target (DUPL-08) | 10 error lint: nilai `ref` dibaca saat render | Pola `useRef` di komponen form | Diganti `useState`/`useMemo`; error lint proyek turun dari 12 ke 2 (sisanya error lama di file lain) | Sudah diperbaiki |
 | 7 | Edit Hydration Target (DUPL-08) | Di versi web, satuan "ml" terpisah jauh dari angka dan menempel ke tombol "+". Ditemukan dari tangkapan layar | Di browser, lebar `TextInput` tidak mengikuti isinya seperti di HP | Lebar input khusus web diatur 150 px (`Platform.select`) | Sudah diperbaiki (DUPL-08 no. 9) |
 | 8 | Chat AI (DUPL-07 no. 19) | Untuk pengguna yang belum pernah menyimpan target, target protein di kartu resep AI adalah tebakan model (contoh: 30 g untuk makan malam). Padahal aplikasi menampilkan target bawaan 2000 kkal / 75 g, sehingga seharusnya 23 g. Ditemukan saat uji ulang 21 Des | `Sistem_AI.ts` hanya mengganti `proteinTarget` bila `konteks.kebutuhanNutrisi` ada, yaitu bila pengguna punya baris di `kebutuhan_nutrisi`. Untuk pengguna tanpa baris itu, layar lain memakai target bawaan, tetapi Chat AI tidak | Belum diperbaiki | **Belum diperbaiki**, menunggu keputusan pemilik proyek |
+| 9 | Personal Details (DUPL-11) | Age, Diet Goal, dan Activity Level yang diisi di form Personal Details tidak tersimpan: setelah Save Update dan muat ulang, ketiganya kembali "-". Ditemukan 23 Des saat menggabungkan branch `personal-detail-edit`, dari membaca kode lalu dibuktikan dengan skrip: ketiga nilai ikut terkirim di `PUT /api/profile`, tetapi tidak ada di respons, dan kolom `usia`, `tujuan`, `level_aktivitas` di database tetap NULL | `server/routes/profile.ts` belum membaca dan menyimpan ketiga field itu. Selain itu ada error typecheck di `client/app/profile.tsx` (objek awal `PersonalDetails` belum punya field baru), dan batas Diet Goal di form 100 karakter padahal kolom `tujuan` bertipe `varchar(30)` | Server membaca, memvalidasi (Age bilangan bulat 10–120, Diet Goal maksimal 30 karakter, Activity Level low/medium/high), dan menyimpan ketiga field. Field yang tidak dikirim tidak diubah. Nilai lama di database ("Ringan", "Sedang", "Berat") dipetakan ke low/medium/high. Batas Diet Goal di form diubah jadi 30 (commit `4239c4d`) | Sudah diperbaiki (DUPL-11) |
+| 10 | Chat AI (DUPL-05) | Dua gejala, dilaporkan pengguna dari HP Android pada 23 Des: (a) permintaan menu ("Hey buatin menu sarapan", "Buatkan dinner") hanya dijawab teks tanpa kartu menu; (b) permintaan berikutnya dijawab "Terjadi kesalahan pada sistem, coba lagi nanti.", dan log server berisi "OpenRouter mengembalikan jawaban kosong" | (a) Aturan untuk jawaban resep sempat ditambahkan ke prompt umum, sehingga AI menganggap "buatin"/"buatkan" sebagai permintaan resep. Diagnosis 23 Des: dengan prompt itu 0 dari 3 jawaban berisi kartu, dengan prompt lama 6 dari 6. Perubahan prompt ini baru ada di branch pengembangan, belum masuk `main`. (b) Batas waktu 45 detik terlalu pendek: 3 dari 6 permintaan berhenti tepat di 45,0 detik. Batas waktu yang habis saat membaca isi respons tercatat sebagai "jawaban kosong", karena error-nya diabaikan (`res.json().catch(() => null)`) | Prompt umum dikembalikan seperti semula. Aturan resep hanya dipakai bila aplikasi mengirim `mode: 'recipe'` (tombol Recipe), dan server memastikan jawaban resep tidak memunculkan kartu. Batas waktu menjadi 75 detik di server dan 90 detik di aplikasi, dan timeout saat membaca respons dilaporkan sebagai timeout (commit `78597ed`) | Sudah diperbaiki. Gejala (a) masih bisa muncul karena bug no. 11 |
+| 11 | Chat AI (DUPL-05) | Model AI utama `meta/muse-ember-1.1:free` tidak bisa dipakai lagi: OpenRouter membalas `404: This model is unavailable for free. The paid version is available now`. Akibatnya semua permintaan dijawab model cadangan `nvidia/nemotron-3.5-super-vl:free`, yang lebih lambat (20–57 detik per jawaban saat diagnosis) dan kadang tidak mengisi kartu menu. Dengan prompt umum yang sama, kartu terisi 6 dari 6 di putaran pertama dan 3 dari 6 di putaran kedua; pada jawaban tanpa kartu, nama menu dan nilai gizinya ditulis di teks. Ditemukan 23 Des lewat diagnosis | Versi gratis model utama dihentikan oleh penyedianya. Tidak ada perubahan kode yang menyebabkannya | Belum diperbaiki. Perlu keputusan tim: mengganti model gratis lain lewat `OPENROUTER_MODEL`, memakai versi berbayar, atau mengisi kredit OpenRouter | **Belum diperbaiki**, menunggu keputusan |
+| 12 | Chat AI (DUPL-05) | Setelah balasan AI yang panjang (misalnya resep), daftar chat tidak bergulir sampai pesan terakhir. Ditemukan 23 Des dengan skrip pengecekan di web (390×844): setelah balasan resep masuk, posisi gulir tetap paling atas (`scrollTop` 0) dengan sisa 305 px di bawah, dan tetap begitu setelah 4 detik | Belum diselidiki. Kemungkinan `scrollToEnd()` di FlatList dipanggil sebelum tinggi pesan baru terukur [PERLU DICEK] | Belum diperbaiki | **Belum diperbaiki**. Baru teramati di web; di HP belum dicek |
+| 13 | Chat AI (DUPL-05, DUPL-07) | Jawaban AI kadang ditolak server dengan "Jawaban AI terpotong karena melebihi max_tokens", sehingga pengguna melihat "Terjadi kesalahan pada sistem, coba lagi nanti.". Ditemukan pada uji ulang 25 Des percobaan 1, terjadi 2 kali: pada balasan resep (DUPL-05 no. 10) dan pada permintaan menu pertama akun `tes-dupl-5` (DUPL-07 no. 12). Tidak terjadi pada percobaan 2 | `max_tokens: 4000` di `server/services/openrouter.ts`. Komentar di kode yang sama menyebut token berpikir model ikut dihitung di `max_tokens`. Pada diagnosis 23 Des, satu jawaban model cadangan memakai 791–3.627 token keluaran, sehingga jawaban yang lebih panjang (misalnya resep) bisa melewati batas 4.000 | Belum diperbaiki. Sesuai aturan pengujian, perbaikan menunggu persetujuan pemilik proyek | **Belum diperbaiki**, menunggu keputusan |
 
 ### 5.1 Kegagalan tes yang ternyata bukan bug aplikasi
 
@@ -428,6 +495,9 @@ Dicatat supaya riwayat pengujiannya jujur. Semuanya diulang setelah skrip atau l
 | (21 Des) Skrip uji ulang berhenti dengan "Unknown column 'm.protein'" | Skrip memakai nama kolom yang salah untuk memeriksa database (seharusnya `protein_g`, `karbo_g`, `lemak_g`) |
 | (21 Des) Jest gagal dimuat: "Cannot find module 'expo-modules-core'" | Preset bawaan `jest-expo` mencari paket itu di `node_modules` tingkat atas; diganti preset `jest-expo/node` (lihat unit-test.md) |
 | (21 Des) Typecheck gagal: "Cannot find name 'it'" di file tes | TypeScript 6 tidak memuat `@types/jest` otomatis; file tes diberi `/// <reference types="jest" />` |
+| (23 Des) DUPL-10 no. 1 gagal: chip filter "All" dianggap tidak aktif | Skrip mencari atribut `aria-selected`, padahal React Native Web tidak menuliskannya. Chip aktif kini dikenali dari warna latarnya (oranye `#FF6418`) |
+| (23 Des) Uji meals berhenti (timeout) setelah branch `success-popup` digabung | Kartu sukses yang baru muncul setelah "Add to …" menutupi tombol lain. Skrip kini menutup kartu dengan OK, dan ditambah butir untuk tombol OK dan Cancel (DUPL-03 no. 2 dan 15) |
+| (23 Des) Skrip diagnosis AI berhenti dengan `429 Rate limit exceeded: free-models-per-day` | Kuota harian model gratis OpenRouter habis karena banyaknya permintaan uji pada hari itu. Uji AI dilanjutkan pada uji ulang 25 Des setelah kuota reset |
 
 ---
 
@@ -437,8 +507,10 @@ Dicatat supaya riwayat pengujiannya jujur. Semuanya diulang setelah skrip atau l
 |---|---|---|
 | Integrasi: DUPL-08 Target Hidrasi | Menutup form dengan menggeser ke bawah memakai mouse di browser, saat teks ikut terseleksi (DUPL-08 no. 22). Diuji ulang 21 Des: tetap gagal | Ditolak, hanya di web dengan mouse. Dengan sentuhan, form tertutup dengan benar (no. 21) |
 | Integrasi: DUPL-07 Target Kalori & Nutrisi | Target protein di kartu resep Chat AI untuk akun yang belum menyimpan target (DUPL-07 no. 19): tampil 30 g (tebakan model), seharusnya 23 g (30% × 75 g target bawaan). Ditemukan 21 Des | Ditolak. Bug no. 8, belum diperbaiki dan menunggu keputusan |
+| Integrasi: DUPL-05 Rekomendasi AI & Resep | Balasan resep dari tombol Recipe (DUPL-05 no. 10). Uji ulang 25 Des percobaan 1 gagal karena jawaban AI terpotong (bug no. 13), percobaan 2 lolos. Bug yang sama membuat DUPL-07 no. 12 tidak bisa dijalankan pada percobaan 1 | Ditolak (tidak selalu terjadi). Bug no. 13 belum diperbaiki, menunggu keputusan |
+| Integrasi: DUPL-05 Rekomendasi AI & Resep | Kartu menu untuk "Buatkan dinner" (DUPL-05 no. 11). Uji ulang 25 Des percobaan 2 dan satu uji 23 Des hanya dijawab teks tanpa kartu (bug no. 11); percobaan 1 lolos | Ditolak (tidak selalu terjadi). Bug no. 11 menunggu keputusan pemilihan model AI |
 
-Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. Pengujian unit (15 jalur white box dan 38 kasus uji kelas) semuanya lolos.
+Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. Pengujian unit (15 jalur white box dan 38 kasus uji kelas) semuanya lolos, juga saat diulang 25 Des.
 
 ---
 
@@ -446,7 +518,7 @@ Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. Pengujian
 
 | Butir | Alasan |
 |---|---|
-| Semua fitur di HP fisik atau emulator Android/iOS (rasa gestur geser, keyboard, penyimpanan sesi `expo-secure-store`, tampilan native) | Pengujian hanya dijalankan di versi web lewat Chrome |
+| Semua fitur di HP fisik atau emulator Android/iOS (rasa gestur geser, keyboard, penyimpanan sesi `expo-secure-store`, tampilan native) | Pengujian hanya dijalankan di versi web lewat Chrome. Pengguna sempat mencoba Chat AI di HP Android (laporan bug no. 10 dan percobaan setelah kuota reset), tetapi itu bukan pengujian terskrip |
 | Pengujian unit untuk modul lain: white box hanya untuk `validasiLog`, uji kelas hanya untuk `Ingredient`. Belum ada untuk model server (`Kebutuhan_Nutrisi`, `Sistem_AI`), fungsi validasi route lain, dan komponen React (`@testing-library/react-native`) | Cakupan yang diminta satu fungsi dan satu kelas. Server belum punya framework tes |
 | System test dan User Acceptance Test (bagian 2.3–2.4 template) | Tidak dikerjakan di sesi ini |
 | Calendar: geser kartu untuk ganti bulan, panah ganti tanggal, warna titik status (goal met / partial), tanggal yang akan datang | Tes Calendar hanya membuka popup Menu Details |
@@ -455,12 +527,15 @@ Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. Pengujian
 | Update Weight (kartu berat badan di Home) lewat UI | Endpoint berat badan hanya dipakai lewat API untuk menyiapkan tes hidrasi |
 | Health: tombol cepat +100 / +250 / +500 ml dan validasi kolom Log (1–2000 ml) | Tes hanya mencatat 350 ml lewat kolom Log |
 | Food Preferences di Profile | Tidak diuji |
-| Mengubah Personal Details lewat form di UI | Hanya diuji lewat API `PUT /api/profile` dan tampilan nilainya |
+| Personal Details: mengubah kolom selain Age, Diet Goal, dan Activity Level (nama, no HP, tinggi, berat, Calories Goal) lewat form di UI | Kolom-kolom itu hanya diuji lewat API `PUT /api/profile` dan tampilan nilainya (DUPL-07 no. 5) |
 | Logout | Tidak diuji |
 | Mengirim Feedback | Halaman Feedback belum tersambung ke server; hanya diuji bisa dibuka |
 | Ingredients: edit bahan, filter kategori, tanggal kedaluwarsa, validasi selain kategori | Hanya tambah dan hapus yang diuji |
 | Validasi format nama, email, dan password di form Register (UI) | Hanya validasi password di server yang teramati (DUPL-01 no. 10) |
-| Chat: tombol "Recipe" di kartu resep, kegagalan dari layanan AI (OpenRouter), riwayat chat | Tidak diuji; tombol Recipe belum berfungsi |
+| Chat: riwayat chat setelah halaman ditutup atau aplikasi dimuat ulang, dan tampilan pesan saat kuota AI habis (429) | Tombol Recipe sudah diuji (DUPL-05 no. 9–10). Timeout dan jawaban terpotong teramati (bug no. 10 dan 13), tetapi kuota habis hanya teramati di skrip diagnosis 23 Des, tidak lewat layar |
+| Halaman Notification yang berisi notifikasi, dan chip Health | Belum ada sumber data notifikasi. Yang diuji hanya tampilan kosong, chip All dan Meals, serta tombol kembali (DUPL-10 no. 1) |
+| Splash screen saat aplikasi dibuka (`AppSplash`, dari branch `splash-screen`) | Tidak ada butir uji. Skrip uji hanya menunggu sampai halaman tujuan muncul |
+| Kartu sukses ditutup dengan tombol back Android atau ketuk di luar kartu | Hanya tombol OK dan Cancel yang diuji |
 | Token login kedaluwarsa (JWT expired) | Hanya token palsu yang diuji (DUPL-02 no. 6) |
 | Performa, beban banyak pengguna, dan aksesibilitas | Tidak diuji |
 | Tampilan awal halaman Meals, Health, Calendar, dan Home saat dibuat 13–17 Des | Saat dibuat hanya dicek dengan typecheck dan lint; tampilannya baru terlihat di tangkapan layar tes 20–21 Des |
@@ -469,7 +544,7 @@ Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. Pengujian
 
 ## Lampiran
 
-**Screenshot butir uji.** Ada 85 file di [docs/screenshots/](screenshots/), dengan keterangannya di [screenshots/daftar-screenshot.md](screenshots/daftar-screenshot.md). Semuanya diambil pada uji ulang 21 Des 06:48–06:57.
+**Screenshot butir uji.** Ada 102 file di [docs/screenshots/](screenshots/), dengan keterangannya di [screenshots/daftar-screenshot.md](screenshots/daftar-screenshot.md). Semuanya diambil pada uji ulang 25 Des 10:18–10:36 pada kode `cffa5df`, menggantikan screenshot 21 Des.
 
 **Dokumen pengujian unit:**
 - [whitebox.md](whitebox.md): white box `validasiLog()`, berisi flowgraph, V(G) = 15, dan 15 jalur independen.

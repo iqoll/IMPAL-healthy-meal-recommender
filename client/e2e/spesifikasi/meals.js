@@ -128,7 +128,7 @@ module.exports = async (h) => {
   const adaDulu = await s.items('Tes Batal').count();
   await T('Cancel').last().click(); await T(POPUP).waitFor({ state: 'detached' }).catch(() => {}); await wait(1200);
   const logBatal = h.db(`select count(*) n from log_kalender l join menu_makanan m using(id_menu) where l.id_pengguna=${sesi.user.id} and m.nama_menu='Tes Batal'`)[0].n;
-  h.ok('DUPL-03_02c', 'Cancel di kartu sukses -> makanan batal ditambahkan', adaDulu === 1 && await s.items('Tes Batal').count() === 0 && Number(logBatal) === 0, `sebelum Cancel: ${adaDulu} item, sesudah: ${await s.items('Tes Batal').count()}, log di DB: ${logBatal}`); await s.shot('DUPL-03_02c');
+  h.ok('DUPL-03_15', 'Cancel di kartu sukses -> makanan batal ditambahkan', adaDulu === 1 && await s.items('Tes Batal').count() === 0 && Number(logBatal) === 0, `sebelum Cancel: ${adaDulu} item, sesudah: ${await s.items('Tes Batal').count()}, log di DB: ${logBatal}`); await s.shot('DUPL-03_15');
   await s.b.close();
 
   // ---------- DUPL-04 no. 19 (layar 360x740)
