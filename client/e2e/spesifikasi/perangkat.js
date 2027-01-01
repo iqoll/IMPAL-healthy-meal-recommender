@@ -78,6 +78,9 @@ module.exports = async (h) => {
 
   // Browser baru lagi: halaman kode dimuat ulang -> tanda tantangan (hanya di memori) hilang
   s = await h.buka(); ({ p, T, P, L, wait } = s);
+  // Jeda kirim ulang 60 detik sejak kode no. 51 dilewati, supaya login ini mengirim kode baru
+  // (tanpa ini, hasilnya bergantung pada lama langkah 51-54)
+  mundurkan(E, 61);
   const n55 = h.jumlahEmail(E);
   await p.goto(h.APP + '/login', { timeout: 200000 }); await T('Welcome back').waitFor({ timeout: 180000 }); await wait(800);
   await P('e.g janedoe@gmail.com').fill(E); await P('****************').fill(PW); await T('Log In').last().click();
