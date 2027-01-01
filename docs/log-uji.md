@@ -146,7 +146,7 @@ Nomor 12–33 ditambahkan 1 Jan 2027, sehingga nomornya tidak berurutan di dalam
 - `setup.sql` dicoba untuk database baru dengan nama sementara: akun demo terverifikasi, tabel `kode_otp` dan `login_gagal` terbentuk, dan migrasi 004 sesudahnya tidak error. Database sementara itu lalu dihapus.
 - Mode pengiriman email dicek dengan skrip: tanpa SMTP, isi email tampil di terminal server; dengan `NODE_ENV=production` tanpa SMTP, pengiriman ditolak; dengan server SMTP palsu lokal, email diterima dengan From, To, dan Subject yang benar; dengan port SMTP tertutup, hasilnya 502 "Email kode verifikasi gagal dikirim. Coba lagi beberapa saat lagi.", kode tidak tertinggal di database, dan permintaan berikutnya tidak terhalang jeda 60 detik.
 - 17.11, migrasi 004 dijalankan di database utama (port 3306) setelah database dicadangkan: 4 akun, semuanya terverifikasi. Server di port 5000 lalu menjawab login email uji yang tidak terdaftar dengan HTTP 401 "Email atau password salah." (catatan gagalnya dihapus).
-- **Dicoba pemilik proyek, bukan skrip:** setelah SMTP Gmail diisi di `server/.env`, pemilik proyek mendaftar dengan alamat emailnya sendiri dan melaporkan bahwa kode OTP masuk ke email. Waktunya setelah 17.11; jam persisnya tidak tercatat. Apakah kode itu lalu dimasukkan dan berhasil masuk Home tidak dilaporkan [PERLU DICEK].
+- **Dicoba pemilik proyek, bukan skrip:** setelah SMTP Gmail diisi di `server/.env`, pemilik proyek mendaftar dengan alamat emailnya sendiri dan melaporkan bahwa kode OTP masuk ke email. Kode itu lalu dimasukkan di halaman verifikasi dan aplikasi langsung masuk ke Home (dikonfirmasi pemilik proyek). Waktunya setelah 17.11; jam persisnya tidak tercatat.
 
 **Kasus Data Normal**
 
