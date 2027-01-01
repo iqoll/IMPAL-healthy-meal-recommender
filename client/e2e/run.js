@@ -10,6 +10,8 @@ const path = require('path');
 const FITUR = {
   auth: { dupl: ['DUPL-01'], ket: 'Registrasi, kode OTP di layar, login (butuh EMAIL_FOLDER)' },
   otp: { dupl: ['DUPL-01'], ket: 'Kode OTP, aturan password, batas login gagal (DUPL-01 no. 15-33, butuh EMAIL_FOLDER)' },
+  lupa: { dupl: ['DUPL-01'], ket: 'Tombol Log In (loading), Forgot Password dengan kode OTP (DUPL-01 no. 34-50, butuh EMAIL_FOLDER)' },
+  perangkat: { dupl: ['DUPL-01'], ket: 'Kode OTP login dari perangkat baru, perangkat diingat 30 hari (DUPL-01 no. 51-60, butuh EMAIL_FOLDER)' },
   onboarding: { dupl: ['DUPL-12'], ket: 'Onboarding akun baru setelah kode OTP (butuh EMAIL_FOLDER)' },
   navigasi: { dupl: ['DUPL-10'], ket: 'Navigasi header, profil, tab' },
   profil: { dupl: ['DUPL-11'], ket: 'Personal Details: Age, Gender, Diet Goal, Activity Level' },

@@ -57,13 +57,17 @@ module.exports = async (h) => {
   for (let i = 0; i < 3; i++) { await T('Skip').click(); await wait(800); }
   await T('Next').click(); await T('Start Now').click();
   await p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await wait(1500);
-  h.ok('DUPL-01_14', 'kode benar -> email terverifikasi, onboarding, lalu masuk Home',
-    (await s.body()).includes('Tes Login') && terverifikasi() !== null, `url ${p.url()} | terverifikasi: ${terverifikasi()}`);
+  // Kode OTP benar -> browser ini jadi perangkat tepercaya (login berikutnya tanpa kode login)
+  const perangkat1 = await s.perangkatTersimpan();
+  h.ok('DUPL-01_14', 'kode benar -> email terverifikasi, onboarding, lalu masuk Home, perangkat diingat',
+    (await s.body()).includes('Tes Login') && terverifikasi() !== null && /^[0-9a-f]{64}$/.test(perangkat1[E] ?? ''),
+    `url ${p.url()} | terverifikasi: ${terverifikasi()} | token perangkat tersimpan: ${/^[0-9a-f]{64}$/.test(perangkat1[E] ?? '')}`);
   await s.shot('DUPL-01_14');
   await s.b.close();
 
-  // Browser baru tanpa sesi
-  s = await h.buka(); ({ p, T, P, wait } = s);
+  // Browser baru tanpa sesi, tetapi dengan token perangkat dari browser pertama (perangkat yang sama
+  // setelah logout). Login dari perangkat baru (kode login) diuji di spesifikasi perangkat.
+  s = await h.buka({ perangkat: perangkat1 }); ({ p, T, P, wait } = s);
   await p.goto(h.APP + '/', { timeout: 200000 }); await T('Welcome back').waitFor({ timeout: 180000 }); await wait(800);
   await T('Sign Up').last().click(); await T('Create Account').waitFor(); await isi(s); s.dlg = '';
   await T('Sign Up').last().click(); await wait(1500);
@@ -76,7 +80,7 @@ module.exports = async (h) => {
 
   await P('****************').fill('Password123'); await T('Log In').last().click();
   await p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await wait(1500);
-  h.ok('DUPL-01_04', 'login benar (sudah verifikasi) -> Home', (await s.body()).includes('Tes Login'), p.url()); await s.shot('DUPL-01_04');
+  h.ok('DUPL-01_04', 'login benar (sudah verifikasi, perangkat yang sama) -> Home', (await s.body()).includes('Tes Login'), p.url()); await s.shot('DUPL-01_04');
 
   await p.reload(); await p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await wait(1500);
   h.ok('DUPL-01_05', 'muat ulang -> tetap login', !p.url().includes('login') && (await s.body()).includes('Tes Login'), p.url()); await s.shot('DUPL-01_05');
