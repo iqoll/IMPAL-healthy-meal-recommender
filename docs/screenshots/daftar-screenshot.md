@@ -8,6 +8,7 @@ Semua screenshot diambil pada 25 Desember 2026 pukul 10.18–10.36 WIB, dengan c
 - Uji AI (DUPL-05 dan DUPL-07 no. 12) dijalankan dua kali karena jawaban AI berbeda di tiap percobaan. Screenshot DUPL-05 berasal dari percobaan 1 (10.28–10.33), kecuali `DUPL-05_10b` dan `DUPL-05_11b`. Kedua file itu dan `DUPL-07_12` berasal dari percobaan 2 (10.34–10.36).
 - Screenshot ini menggantikan screenshot uji ulang 21 Des (06.48–06.57, kode `00bc9e3`).
 - Pengecualian: enam screenshot DUPL-11 (`_01`, `_02`, `_03`, `_04`, `_05`, `_09`) diambil ulang 25 Des pukul 20.08–20.09 WIB pada kode `main` `7f5df1a`, setelah Gender ditambahkan (PR #9).
+- Pengecualian lain: `DUPL-07_19`, `DUPL-07_23`, `DUPL-07_24`, dan `DUPL-07_24b` diambil 1 Januari 2027 pukul 14.54–15.00 WIB, pada kode yang kemudian di-commit sebagai `98a957a` (target kalori otomatis).
 
 Detail butir uji ada di [../log-uji.md](../log-uji.md).
 
@@ -82,7 +83,10 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-07_14.png | DUPL-07 no. 14 | Save saat server mati: "Gagal menyimpan / Gagal terhubung ke server…", isian 2100 tetap **(dialog digambar ulang)** |
 | DUPL-07_15.png | DUPL-07 no. 15 | Server mati sejak halaman dibuka, ring kalori diketuk: "Target kalori / Gagal terhubung ke server…", form tidak terbuka **(dialog digambar ulang)** |
 | DUPL-07_15b.png | DUPL-07 no. 15 | Setelah server hidup: form terbuka dengan 2138 / 89 / 315 / 58 |
-| DUPL-07_19.png | DUPL-07 no. 19 | Salinan DUPL-05_01.png (gambar yang sama). Akun dengan target bawaan (protein 75 g) mendapat kartu "30g / 30g", bukan target 23 g. Butir ini **Ditolak** |
+| DUPL-07_19.png | DUPL-07 no. 19 | 1 Jan 2027, setelah bug no. 8 diperbaiki: akun dengan target bawaan (protein 75 g) mendapat kartu "Dada Ayam Panggang dengan Kentang Rebus dan Brokoli" dengan "26g / 23g". Ini salinan screenshot DUPL-05_01 dari uji 1 Jan, bukan dari `DUPL-05_01.png` di folder ini (25 Des) |
+| DUPL-07_23.png | DUPL-07 no. 23 | Home setelah Update Weight 80.0 kg: kartu berat "80.0 kg" dan ring kalori "/2880 Kcal" (target otomatis, sebelumnya "/2672 Kcal") |
+| DUPL-07_24.png | DUPL-07 no. 24 | Personal Details akun `tes-auto-1`: Calories Goal "2880 kcal (auto)", Height 175cm, Weight 80kg, Age 25 yrs, Gender Male, Activity Level Medium |
+| DUPL-07_24b.png | DUPL-07 no. 24 | Mode edit: kolom Calories Goal kosong dengan keterangan "Leave empty to calculate it from your weight, height, age & gender" |
 | DUPL-08_01.png | DUPL-08 no. 1 | Form "Edit Hydration Target": 2000 |
 | DUPL-08_02.png | DUPL-08 no. 2 | Setelah + sekali: 2250 |
 | DUPL-08_03.png | DUPL-08 no. 3 | Setelah − dua kali: 1750 |
