@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { loadSession, useSession } from '@/services/session';
-import AppSplash from '@/components/AppSplash';
+import AppSplash, { SPLASH_DURATION } from '@/components/AppSplash';
 import {
   useFonts,
   PlusJakartaSans_400Regular,
@@ -16,9 +16,6 @@ import {
 
 // Mencegah splash screen tertutup otomatis sebelum font selesai dimuat
 SplashScreen.preventAutoHideAsync();
-
-// Lama minimal splash screen ditampilkan (milidetik)
-const SPLASH_DURATION = 1500;
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -36,12 +33,14 @@ export default function RootLayout() {
     loadSession();
   }, []);
 
+  // Splash tampil minimal selama SPLASH_DURATION
   const [minTimeDone, setMinTimeDone] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setMinTimeDone(true), SPLASH_DURATION);
     return () => clearTimeout(timer);
   }, []);
 
+  const needsOnboarding = !!session?.needsOnboarding;
   const ready = fontsLoaded && sessionLoaded && minTimeDone;
 
   // Splash bawaan ditutup begitu splash MASEH sudah tergambar di layar
@@ -57,12 +56,16 @@ export default function RootLayout() {
           Login & register sengaja langsung di app/ (bukan grup), supaya saat belum login
           alamat "/" otomatis diarahkan ke halaman yang ada, yaitu /login. */}
       <Stack>
-        <Stack.Protected guard={!!session}>
+        <Stack.Protected guard={!!session && !needsOnboarding}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           {/* Profile di luar (tabs) agar tidak muncul di bottom nav; tetap bisa dibuka lewat router.push('/profile') */}
           <Stack.Screen name="profile" options={{ headerShown: false }} />
           <Stack.Screen name="feedback" options={{ headerShown: false }} />
           <Stack.Screen name="notification" options={{ headerShown: false }} />
+        </Stack.Protected>
+        {/* Tampil sekali untuk akun baru, setelah kode OTP benar */}
+        <Stack.Protected guard={needsOnboarding}>
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="login" options={{ headerShown: false }} />

@@ -152,9 +152,9 @@ module.exports = async (h) => {
   const kirim27 = s2.hit['POST /api/auth/register'] || 0;
   await s2.shot('DUPL-01_27');
   await s2.P('Min. 8 chars, A-Z, a-z, 0-9').fill('Password#123'); await s2.P('Re-enter your password').fill('Password#123');
-  await s2.T('Sign Up').last().click(); await s2.T('Verify Your Email').waitFor(); await s2.wait(600);
-  h.ok('DUPL-01_27', 'Register: "password#123" ditolak di layar dengan pesan huruf besar; "Password#123" lanjut ke halaman kode',
-    b27.includes('Password harus mengandung huruf besar.') && kirim27 === 0 && s2.p.url().includes('/verify-email'),
+  await s2.T('Sign Up').last().click(); await s2.T('Welcome back').waitFor(); await s2.wait(600);
+  h.ok('DUPL-01_27', 'Register: "password#123" ditolak di layar dengan pesan huruf besar; "Password#123" lanjut ke Login',
+    b27.includes('Password harus mengandung huruf besar.') && kirim27 === 0 && s2.p.url().includes('/login'),
     `pesan tampil: ${b27.includes('Password harus mengandung huruf besar.')} | request register sebelum diperbaiki: ${kirim27} | sesudah: ${s2.p.url()}`);
   await s2.shot('DUPL-01_27b');
   await s2.b.close();

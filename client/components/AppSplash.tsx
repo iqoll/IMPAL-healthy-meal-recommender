@@ -6,6 +6,9 @@ const LOGO_WIDTH_RATIO = 252 / 390;
 const LOGO_ASPECT_RATIO = 252 / 51;
 const LOGO_OFFSET_RATIO = 50 / 844; // logo sedikit di atas tengah layar
 
+// Lama splash screen ditampilkan (milidetik)
+export const SPLASH_DURATION = 1500;
+
 type Props = {
   onLayout?: () => void;
 };
