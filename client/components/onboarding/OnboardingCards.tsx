@@ -32,11 +32,13 @@ export function InputCard({
         <View style={styles.inputColumn}>
           <Text style={styles.label}>{label}</Text>
           <View>
-            {/* Satuan bukan bagian dari isi kolom: angka transparan hanya menggeser satuan ke posisinya */}
+            {/* Satuan bukan bagian dari isi kolom. Angka yang disembunyikan hanya menggeser satuan ke posisinya;
+                memakai opacity karena Android mengabaikan color: 'transparent' pada teks. */}
             {unit && value ? (
-              <Text style={[styles.inputText, styles.unit]} numberOfLines={1} aria-hidden>
-                <Text style={[styles.inputText, styles.hidden]}>{value}</Text> {unit}
-              </Text>
+              <View style={styles.unitRow} aria-hidden>
+                <Text style={[styles.inputText, styles.hidden]}>{value}</Text>
+                <Text style={styles.inputText}>{unit}</Text>
+              </View>
             ) : null}
             <TextInput
               style={[styles.inputText, styles.input]}
@@ -123,17 +125,21 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 24,
+    paddingHorizontal: 0, // Android memberi jarak bawaan di kiri, sehingga tidak sejajar dengan label
     outlineStyle: 'solid', // Web: bingkai fokus bawaan browser dimatikan, sudah ada di kartu
     outlineWidth: 0,
   },
-  unit: {
+  unitRow: {
     position: 'absolute',
     left: 0,
-    lineHeight: 24,
+    height: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     pointerEvents: 'none',
   },
   hidden: {
-    color: 'transparent',
+    opacity: 0,
   },
   choiceLabel: {
     fontSize: 15,
