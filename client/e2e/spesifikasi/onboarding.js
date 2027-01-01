@@ -1,4 +1,4 @@
-// DUPL-12 Onboarding akun baru: register -> kode OTP -> onboarding -> Home.
+// DUPL-12 Onboarding akun baru: register -> login -> kode OTP -> splash -> onboarding -> Start Now -> Home.
 // Butuh EMAIL_FOLDER (lihat e2e/README.md), karena onboarding hanya muncul setelah kode OTP benar.
 module.exports = async (h) => {
   const PW = 'Password123';
@@ -15,18 +15,20 @@ module.exports = async (h) => {
     await s.P('e.g janedoe@gmail.com').fill(email); await s.P('****************').fill(PW); await s.T('Log In').last().click();
     await s.T('Verify Your Email').waitFor(); await s.wait(600);
     await s.L('Verification code').fill(kode);
-    await s.T('Start Now').waitFor({ timeout: 90000 }); await s.wait(800);
+    // Splash: hanya logo, tanpa tombol apa pun, lalu langkah pertama
+    s.splash = await s.L('MASEH').waitFor({ timeout: 90000 }).then(async () => await s.T('Skip').count() === 0, () => false);
+    await s.shot('DUPL-12_01a');
+    await s.T('Tell me about yourself!').waitFor({ timeout: 90000 }); await s.wait(500);
     return s;
   };
 
   // ================= Diisi lengkap =================
   const A = 'tes-onb-1@example.com';
   let s = await mulai(A, 'Tes Onboarding');
-  h.ok('DUPL-12_01', 'kode OTP benar -> layar pembuka onboarding, belum masuk Home',
-    s.p.url().endsWith('/onboarding') && !(await s.body()).includes('Log Ingredients'), s.p.url());
+  h.ok('DUPL-12_01', 'kode OTP benar -> splash -> langkah pertama onboarding (tanpa tombol Back)',
+    s.splash && s.p.url().endsWith('/onboarding') && await s.T('Back').count() === 0, `splash: ${s.splash} | ${s.p.url()}`);
   await s.shot('DUPL-12_01');
 
-  await s.T('Start Now').click(); await s.T('Tell me about yourself!').waitFor();
   await s.T('Next').click(); await s.wait(400);
   const b2 = await s.body();
   h.ok('DUPL-12_02', 'Next dengan isian kosong -> pesan di tiap kolom, tetap di langkah 1',
@@ -78,26 +80,28 @@ module.exports = async (h) => {
   await s.shot('DUPL-12_08');
 
   // Aplikasi ditutup sebelum selesai: onboarding tampil lagi; setelah selesai tidak tampil lagi
-  await s.p.reload(); await s.T('Start Now').waitFor({ timeout: 90000 }); await s.wait(600);
-  await s.T('Start Now').click(); for (let i = 0; i < 3; i++) { await s.T('Skip').click(); await s.wait(700); }
+  await s.p.reload(); await s.T('Tell me about yourself!').waitFor({ timeout: 90000 }); await s.wait(600);
+  for (let i = 0; i < 3; i++) { await s.T('Skip').click(); await s.wait(700); }
   const masih = (await s.body()).includes(tampil) && profil(A).tujuan === 'Lose Weight';
-  await s.T('Next').click(); await s.p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await s.wait(1000);
+  await s.T('Next').click(); await s.T('Start Now').waitFor(); await s.shot('DUPL-12_09');
+  const belumHome = s.p.url().endsWith('/onboarding');
+  await s.T('Start Now').click(); await s.p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await s.wait(1000);
   const home = s.p.url();
   await s.p.reload(); await s.p.getByText('Log Ingredients').waitFor({ timeout: 90000 });
   await s.p.goto(h.APP + '/onboarding'); await s.p.getByText('Log Ingredients').waitFor({ timeout: 90000 });
-  h.ok('DUPL-12_09', 'muat ulang sebelum selesai -> onboarding lagi (data tidak hilang); sesudah selesai -> langsung Home',
-    masih && !home.includes('onboarding') && !s.p.url().includes('onboarding'), `${home} | ${s.p.url()}`);
+  h.ok('DUPL-12_09', 'muat ulang sebelum selesai -> onboarding lagi (data tidak hilang); Start Now -> Home dan tidak tampil lagi',
+    masih && belumHome && !home.includes('onboarding') && !s.p.url().includes('onboarding'), `${home} | ${s.p.url()}`);
   await s.b.close();
 
   // ================= Semua dilewati =================
   const B = 'tes-onb-2@example.com';
   s = await mulai(B, 'Tes Lewati');
-  await s.T('Start Now').click(); await s.T('Tell me about yourself!').waitFor();
   await s.L('Height').fill('999'); // isian langkah yang dilewati tidak boleh ikut tersimpan
   for (let i = 0; i < 3; i++) { await s.T('Skip').click(); await s.wait(800); }
   const b10 = await s.body(), dB = profil(B);
   await s.shot('DUPL-12_10');
-  await s.T('Next').click(); await s.p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await s.wait(1000);
+  await s.T('Next').click(); await s.T('Start Now').click();
+  await s.p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await s.wait(1000);
   h.ok('DUPL-12_10', 'semua langkah dilewati -> target bawaan 2.000, profil tetap kosong, masuk Home',
     b10.includes('2.000') && b10.includes('standard target') && dB.tinggi_cm === null && !s.hit['PUT /api/profile'],
     JSON.stringify(dB));
@@ -112,12 +116,13 @@ module.exports = async (h) => {
 
   // ================= Layar kecil =================
   s = await h.buka({ width: 360, height: 640, sesi: { ...sesi, needsOnboarding: true } });
-  await s.p.goto(h.APP + '/', { timeout: 200000 }); await s.T('Start Now').waitFor({ timeout: 90000 }); await s.wait(800);
+  await s.p.goto(h.APP + '/', { timeout: 200000 }); await s.T('Skip').waitFor({ timeout: 90000 });
+  await s.T('Skip').click(); await s.T("What's your main goal?").waitFor(); await s.wait(400);
   await s.shot('DUPL-12_12a');
-  await s.T('Start Now').click(); await s.T('Skip').click(); await s.T("What's your main goal?").waitFor(); await s.wait(400);
-  await s.shot('DUPL-12_12b');
   const kartu = await s.L('Build Muscle').boundingBox(), tombol = await s.T('Next').boundingBox();
   h.ok('DUPL-12_12', 'layar 360x640: kartu terakhir tidak tertutup tombol Next', kartu.y + kartu.height <= tombol.y,
     `kartu sampai ${Math.round(kartu.y + kartu.height)}, tombol mulai ${Math.round(tombol.y)}`);
+  await s.T('Skip').click(); await s.wait(500); await s.T('Skip').click(); await s.wait(800);
+  await s.T('Next').click(); await s.T('Start Now').waitFor(); await s.shot('DUPL-12_12b');
   await s.b.close();
 };

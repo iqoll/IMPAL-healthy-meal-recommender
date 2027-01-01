@@ -1,10 +1,11 @@
 // app/onboarding.tsx
 // Onboarding: tampil sekali untuk akun baru setelah kode OTP benar (lihat app/_layout.tsx).
-// Pembuka -> data tubuh -> tujuan -> gender -> target kalori -> Home.
-// Skip mengosongkan langkah itu lalu lanjut. Jawaban disimpan sekaligus sebelum langkah terakhir.
+// Splash -> data tubuh -> tujuan -> gender -> target kalori -> Start Now -> Home.
+// Skip mengosongkan langkah itu lalu lanjut. Jawaban disimpan sekaligus sebelum target kalori tampil.
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AppSplash, { SPLASH_DURATION } from '@/components/AppSplash';
 import OnboardingButton from '@/components/onboarding/OnboardingButton';
 import OnboardingHeader from '@/components/onboarding/OnboardingHeader';
 import OnboardingResult from '@/components/onboarding/OnboardingResult';
@@ -30,11 +31,12 @@ import { Text } from '@/shared/AppText';
 import { colors, fonts } from '@/styles/global';
 import { showError } from '@/utils/confirm';
 
-const WELCOME = 0;
+const SPLASH = 0;
 const BODY = 1;
 const GOAL = 2;
 const GENDER = 3;
 const RESULT = 4;
+const WELCOME = 5;
 
 const TITLES: Record<number, string> = {
   [BODY]: 'Tell me about yourself!',
@@ -60,21 +62,26 @@ const cleanNumber = (text: string) => text.replace(/[^0-9.,]/g, '').slice(0, 5);
 
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState(WELCOME);
+  const [step, setStep] = useState(SPLASH);
   const [form, setForm] = useState<OnboardingForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<BodyErrors>({});
   const [profile, setProfile] = useState<PersonalDetailsJSON | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false); // Mencegah simpan ganda saat tombol ditekan dua kali
 
+  useEffect(() => {
+    const timer = setTimeout(() => setStep(BODY), SPLASH_DURATION);
+    return () => clearTimeout(timer);
+  }, []);
+
   const goBack = () => {
-    if (!savingRef.current) setStep((current) => Math.max(WELCOME, current - 1));
+    if (!savingRef.current) setStep((current) => Math.max(BODY, current - 1));
   };
 
-  // Tombol back Android: mundur satu langkah; di layar pembuka tetap menutup aplikasi
+  // Tombol back Android: mundur satu langkah; di langkah pertama tetap menutup aplikasi
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (step === WELCOME) return false;
+      if (step <= BODY) return false;
       goBack();
       return true;
     });
@@ -113,10 +120,6 @@ export default function OnboardingScreen() {
   };
 
   const handleNext = () => {
-    if (step === RESULT) {
-      finishOnboarding();
-      return;
-    }
     if (step === BODY) {
       const found = validateBody(form);
       setErrors(found);
@@ -137,10 +140,12 @@ export default function OnboardingScreen() {
     goNext(answers);
   };
 
+  if (step === SPLASH) return <AppSplash />;
   if (step === WELCOME) {
     return (
       <View style={styles.container}>
-        <OnboardingWelcome onStart={() => setStep(BODY)} />
+        {/* app/_layout.tsx otomatis memindahkan ke Home */}
+        <OnboardingWelcome onStart={finishOnboarding} />
       </View>
     );
   }
@@ -153,7 +158,7 @@ export default function OnboardingScreen() {
         <OnboardingHeader
           step={step}
           totalSteps={RESULT}
-          onBack={goBack}
+          onBack={step === BODY ? undefined : goBack}
           onSkip={step === RESULT ? undefined : handleSkip}
           disabled={saving}
         />

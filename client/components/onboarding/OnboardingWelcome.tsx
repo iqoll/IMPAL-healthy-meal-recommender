@@ -1,5 +1,5 @@
 // components/onboarding/OnboardingWelcome.tsx
-// Layar pembuka onboarding: logo, foto makanan, dan tombol Start Now.
+// Layar penutup onboarding: logo, foto makanan, dan tombol Start Now (masuk ke Home).
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import OnboardingButton from '@/components/onboarding/OnboardingButton';

@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { loadSession, useSession } from '@/services/session';
-import AppSplash from '@/components/AppSplash';
+import AppSplash, { SPLASH_DURATION } from '@/components/AppSplash';
 import {
   useFonts,
   PlusJakartaSans_400Regular,
@@ -16,9 +16,6 @@ import {
 
 // Mencegah splash screen tertutup otomatis sebelum font selesai dimuat
 SplashScreen.preventAutoHideAsync();
-
-// Lama minimal splash screen ditampilkan (milidetik)
-const SPLASH_DURATION = 1500;
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -36,6 +33,7 @@ export default function RootLayout() {
     loadSession();
   }, []);
 
+  // Splash tampil minimal selama SPLASH_DURATION
   const [minTimeDone, setMinTimeDone] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setMinTimeDone(true), SPLASH_DURATION);

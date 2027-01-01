@@ -1,5 +1,5 @@
 // DUPL-01 Registrasi & Login (akun sementara tes-login-1, dibuat lewat layar Register).
-// Setelah Sign Up, email diverifikasi dengan kode OTP. Kodenya dibaca dari email yang ditulis
+// Sign Up -> Login -> kode OTP -> onboarding -> Home. Kodenya dibaca dari email yang ditulis
 // server ke EMAIL_FOLDER (lihat e2e/README.md).
 module.exports = async (h) => {
   const E = 'tes-login-1@example.com';
@@ -23,18 +23,16 @@ module.exports = async (h) => {
   h.ok('DUPL-01_07', 'Sign Up saat server mati', /Gagal terhubung/.test(s.dlg) && masih, s.dlg + ' | tetap di Register & isian utuh: ' + masih);
   await s.shotDlg('DUPL-01_07'); s.offline = false;
 
-  // Sign Up berhasil -> halaman kode OTP, kode dikirim ke email
-  await T('Sign Up').last().click(); await T('Verify Your Email').waitFor(); await wait(800);
+  // Sign Up berhasil -> Login, kode dikirim ke email
+  s.dlg = ''; await T('Sign Up').last().click(); await T('Welcome back').waitFor(); await wait(800);
   const otp = await h.kodeOtp(E);
-  const b2 = await s.body();
-  h.ok('DUPL-01_02', 'Register berhasil -> halaman kode OTP + email kode terkirim',
-    p.url().includes('/verify-email') && b2.includes(E) && /^\d{6}$/.test(otp.kode ?? '') && terverifikasi() === null,
-    `url ${p.url()} | email tampil: ${b2.includes(E)} | email terkirim: ${otp.jumlah}, subjek "${otp.email.subjek}" | terverifikasi: ${terverifikasi()}`);
+  h.ok('DUPL-01_02', 'Register berhasil -> halaman Login + email kode terkirim',
+    p.url().includes('/login') && /Registrasi Berhasil/.test(s.dlg) && /^\d{6}$/.test(otp.kode ?? '') && terverifikasi() === null,
+    `url ${p.url()} | dialog: ${s.dlg.replace(/\n+/g, ' / ')} | email terkirim: ${otp.jumlah}, subjek "${otp.email.subjek}" | terverifikasi: ${terverifikasi()}`);
   await s.shot('DUPL-01_02');
 
-  await T('Back to Log In').click(); await T('Welcome back').waitFor(); await wait(600);
   const em = await P('e.g janedoe@gmail.com').inputValue();
-  h.ok('DUPL-01_03', 'Back to Log In -> email terisi otomatis', em === E, em);
+  h.ok('DUPL-01_03', 'sesudah Register, email di Login terisi otomatis', em === E, em);
   await P('e.g janedoe@gmail.com').focus(); await s.shot('DUPL-01_03');
 
   // Login dengan password benar, tetapi email belum diverifikasi
@@ -55,9 +53,9 @@ module.exports = async (h) => {
 
   // Akun baru melewati onboarding dulu (isinya diuji di spesifikasi onboarding)
   await L('Verification code').fill(otp.kode);
-  await T('Start Now').waitFor({ timeout: 90000 }); await wait(500); await T('Start Now').click();
+  await T('Tell me about yourself!').waitFor({ timeout: 90000 }); await wait(500);
   for (let i = 0; i < 3; i++) { await T('Skip').click(); await wait(800); }
-  await T('Next').click();
+  await T('Next').click(); await T('Start Now').click();
   await p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await wait(1500);
   h.ok('DUPL-01_14', 'kode benar -> email terverifikasi, onboarding, lalu masuk Home',
     (await s.body()).includes('Tes Login') && terverifikasi() !== null, `url ${p.url()} | terverifikasi: ${terverifikasi()}`);

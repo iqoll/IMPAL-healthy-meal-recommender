@@ -15,7 +15,7 @@ import RegisterForm from '@/components/RegisterForm';
 import type { FormErrors } from '@/components/RegisterForm';
 import RegisterFooter from '@/components/RegisterFooter';
 import { validateRegisterForm } from '@/utils/validation';
-import { showError } from '@/utils/confirm';
+import { showError, showMessage } from '@/utils/confirm';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -74,16 +74,9 @@ export default function RegisterScreen() {
       const result = await response.json();
 
       if (response.ok) {
-        // Akun dibuat, lalu email diverifikasi dengan kode OTP yang dikirim server
-        router.replace({
-          pathname: '/verify-email',
-          params: {
-            email: result.email,
-            berlaku: String(result.berlakuDetik ?? 0),
-            kirimUlang: String(result.kirimUlangDetik ?? 0),
-            pesan: result.emailTerkirim ? '' : result.message,
-          },
-        });
+        // Akun dibuat -> Login. Karena emailnya belum diverifikasi, Login meneruskan ke halaman kode OTP.
+        router.replace({ pathname: '/login', params: { email: result.email } });
+        showMessage('Registrasi Berhasil', 'Akun kamu sudah dibuat. Silakan login untuk memasukkan kode verifikasi.');
       } else {
         showError('Gagal Registrasi', result.message || 'Terjadi kesalahan saat pendaftaran');
       }

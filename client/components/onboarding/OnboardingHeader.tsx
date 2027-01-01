@@ -7,7 +7,7 @@ import { colors } from '@/styles/global';
 interface OnboardingHeaderProps {
   step: number; // Mulai dari 1
   totalSteps: number;
-  onBack: () => void;
+  onBack?: () => void; // Kosong = tombol Back tidak ditampilkan
   onSkip?: () => void; // Kosong = tombol Skip tidak ditampilkan
   disabled?: boolean;
 }
@@ -16,9 +16,13 @@ export default function OnboardingHeader({ step, totalSteps, onBack, onSkip, dis
   return (
     <View>
       <View style={styles.row}>
-        <TouchableOpacity onPress={onBack} disabled={disabled} hitSlop={12} accessibilityRole="button">
-          <Text style={styles.link}>Back</Text>
-        </TouchableOpacity>
+        {onBack ? (
+          <TouchableOpacity onPress={onBack} disabled={disabled} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.link}>Back</Text>
+          </TouchableOpacity>
+        ) : (
+          <View />
+        )}
         {onSkip ? (
           <TouchableOpacity onPress={onSkip} disabled={disabled} hitSlop={12} accessibilityRole="button">
             <Text style={styles.link}>Skip</Text>
