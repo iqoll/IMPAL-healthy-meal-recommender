@@ -30,16 +30,22 @@ export const NAMA_REGEX = /^[a-zA-Z\s]{3,50}$/;
 export const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 /**
- * PASSWORD: Minimal 8 karakter, wajib mengandung ≥1 huruf besar, ≥1 huruf kecil, ≥1 angka.
- * Penjelasan pola: ^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d@$!%*?&]{8,}$
- *   ^              → Awal string
- *   (?=.*[a-z])    → Lookahead: harus ada minimal 1 huruf kecil di mana saja
- *   (?=.*[A-Z])    → Lookahead: harus ada minimal 1 huruf besar di mana saja
- *   (?=.*\d)       → Lookahead: harus ada minimal 1 angka (digit 0-9)
- *   [a-zA-Z\d@$!%*?&]{8,}  → Karakter yang dibolehkan (huruf, angka, simbol tertentu), minimal 8
- *   $              → Akhir string
+ * PASSWORD: 8–64 karakter tanpa spasi, wajib ada ≥1 huruf kecil, ≥1 huruf besar, ≥1 angka.
+ * Simbol apa pun boleh dipakai (mis. # @ ! _ - .) tetapi tidak wajib.
+ * Setiap syarat diperiksa dengan RegEx sendiri, supaya pesan error bisa menyebut syarat
+ * mana yang belum terpenuhi (aturan yang sama ada di server/utils/password.ts):
+ *   /[a-z]/   → ada minimal 1 huruf kecil
+ *   /[A-Z]/   → ada minimal 1 huruf besar
+ *   /\d/      → ada minimal 1 angka (digit 0-9)
+ *   /\s/      → ada spasi (ditolak)
  */
-export const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d@$!%*?&]{8,}$/;
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 64;
+export const PASSWORD_WAJIB: { regex: RegExp; nama: string }[] = [
+  { regex: /[a-z]/, nama: 'huruf kecil' },
+  { regex: /[A-Z]/, nama: 'huruf besar' },
+  { regex: /\d/, nama: 'angka' },
+];
 
 // ============================================================
 // Tipe untuk hasil validasi
@@ -95,19 +101,31 @@ export function validateEmail(email: string): ValidationResult {
   return { valid: true, message: '' };
 }
 
+// "a, b, dan c"
+const gabung = (daftar: string[]) =>
+  daftar.length <= 1
+    ? daftar.join('')
+    : `${daftar.slice(0, -1).join(', ')}${daftar.length > 2 ? ',' : ''} dan ${daftar[daftar.length - 1]}`;
+
+/** Pesan kenapa password ditolak (hanya syarat yang belum terpenuhi); string kosong = valid */
+export function pesanPassword(password: string): string {
+  if (/\s/.test(password)) return 'Password tidak boleh mengandung spasi.';
+  const panjang = [...password].length;
+  if (panjang > PASSWORD_MAX) return `Password maksimal ${PASSWORD_MAX} karakter.`;
+  const bagian: string[] = [];
+  if (panjang < PASSWORD_MIN) bagian.push(`minimal ${PASSWORD_MIN} karakter`);
+  const kurang = PASSWORD_WAJIB.filter((a) => !a.regex.test(password)).map((a) => a.nama);
+  if (kurang.length) bagian.push(`mengandung ${gabung(kurang)}`);
+  return bagian.length ? `Password harus ${bagian.join(', serta ')}.` : '';
+}
+
 /** Validasi password (kekuatan) */
 export function validatePassword(password: string): ValidationResult {
   if (!password) {
     return { valid: false, message: 'Password tidak boleh kosong.' };
   }
-  if (!PASSWORD_REGEX.test(password)) {
-    return {
-      valid: false,
-      message:
-        'Password minimal 8 karakter, harus mengandung huruf besar, huruf kecil, dan angka.',
-    };
-  }
-  return { valid: true, message: '' };
+  const message = pesanPassword(password);
+  return { valid: !message, message };
 }
 
 /** Validasi konfirmasi password (harus sama dengan password utama) */

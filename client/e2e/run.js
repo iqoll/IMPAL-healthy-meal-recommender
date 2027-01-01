@@ -8,7 +8,8 @@
 const path = require('path');
 
 const FITUR = {
-  auth: { dupl: ['DUPL-01'], ket: 'Registrasi & login' },
+  auth: { dupl: ['DUPL-01'], ket: 'Registrasi, kode OTP di layar, login (butuh EMAIL_FOLDER)' },
+  otp: { dupl: ['DUPL-01'], ket: 'Kode OTP, aturan password, batas login gagal (DUPL-01 no. 15-33, butuh EMAIL_FOLDER)' },
   navigasi: { dupl: ['DUPL-10'], ket: 'Navigasi header, profil, tab' },
   profil: { dupl: ['DUPL-11'], ket: 'Personal Details: Age, Gender, Diet Goal, Activity Level' },
   meals: { dupl: ['DUPL-03', 'DUPL-04', 'DUPL-06'], ket: 'Catat, edit, hapus makanan; riwayat & Calendar' },

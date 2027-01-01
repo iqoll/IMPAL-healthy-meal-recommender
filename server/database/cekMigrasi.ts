@@ -12,6 +12,9 @@ const KOLOM_WAJIB = [
   { file: '002-tahap2.sql', tabel: 'log_kalender', kolom: 'porsi' },
   { file: '002-tahap2.sql', tabel: 'log_berat_badan', kolom: 'berat_kg' },
   { file: '003-food-preferences.sql', tabel: 'preferensi', kolom: 'masakan_favorit' },
+  { file: '004-otp.sql', tabel: 'pengguna', kolom: 'email_terverifikasi_pada' },
+  { file: '004-otp.sql', tabel: 'kode_otp', kolom: 'kode_hash' },
+  { file: '004-otp.sql', tabel: 'login_gagal', kolom: 'terkunci_sampai' },
 ];
 
 export async function cekMigrasi() {
