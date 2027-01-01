@@ -1,8 +1,9 @@
 // server/routes/chat.ts
 // POST /api/chat — meneruskan pesan pengguna ke Sistem_AI (OpenRouter)
-// Body: { message: string, history?: { role: 'user' | 'assistant', text: string }[], mode?: 'recipe' }
+// Body: { message: string, history?: { role: 'user' | 'assistant', text: string }[], mode?: 'recipe', date?: 'YYYY-MM-DD' }
+//   date = hari ini menurut HP pengguna, untuk membaca makanan yang dicatat hari ini
 // Header opsional: Authorization: Bearer <token dari /api/auth/login>
-//   -> data preferensi, kebutuhan nutrisi, dan bahan makanan pengguna dipakai untuk rekomendasi
+//   -> data preferensi, profil, kebutuhan nutrisi, makanan hari ini, dan bahan makanan dipakai untuk rekomendasi
 //      (Sequence Diagram #6 Pemberian Rekomendasi Makanan).
 // Response sukses: { status: 'success', reply: { text, recipe | null } }
 
@@ -13,6 +14,7 @@ import pool from '../database/connection';
 import { Sistem_AI, PesanRiwayat } from '../models/Sistem_AI';
 import { OpenRouterError } from '../services/openrouter';
 import { jwtSecret } from '../middleware/auth';
+import { tanggalValid } from '../utils/tanggal';
 
 const router = Router();
 
@@ -76,7 +78,12 @@ async function tentukanUserId(req: Request): Promise<number | null> {
 
 router.post('/', async (req: Request, res: Response) => {
   // mode 'recipe' = dikirim dari tombol "Recipe" di kartu menu (jawaban berupa resep, tanpa kartu baru)
-  const { message, history, mode } = (req.body ?? {}) as { message?: unknown; history?: unknown; mode?: unknown };
+  const { message, history, mode, date } = (req.body ?? {}) as {
+    message?: unknown;
+    history?: unknown;
+    mode?: unknown;
+    date?: unknown;
+  };
 
   if (typeof message !== 'string' || !message.trim()) {
     return res.status(400).json({ status: 'error', message: 'Pesan tidak boleh kosong.' });
@@ -100,7 +107,7 @@ router.post('/', async (req: Request, res: Response) => {
     // Sequence Diagram #6: loadKonteksData(userId) dulu, baru processQuery()
     const userId = await tentukanUserId(req);
     if (userId !== null) {
-      await sistemAI.loadKonteksData(userId);
+      await sistemAI.loadKonteksData(userId, tanggalValid(date) ? date : undefined);
     }
 
     const reply = await sistemAI.processQuery(message.trim(), bacaRiwayat(history), { resep: mode === 'recipe' });
