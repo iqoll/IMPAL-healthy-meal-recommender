@@ -8,6 +8,23 @@ export interface KebutuhanNutrisiResult {
   targetKarbohidrat: number;
 }
 
+export type LevelAktivitas = 'low' | 'medium' | 'high';
+
+// Faktor aktivitas pengali BMR. Low = 1,2, sama dengan faktor tetap "aktivitas ringan"
+// di Algoritma 3.4.1 DPPL; dipakai juga jika Activity Level belum diisi.
+export const FAKTOR_AKTIVITAS: Record<LevelAktivitas, number> = { low: 1.2, medium: 1.55, high: 1.725 };
+export const FAKTOR_AKTIVITAS_BAWAAN = FAKTOR_AKTIVITAS.low;
+
+// Kolom profil.level_aktivitas disimpan dalam bahasa Indonesia ('Ringan', 'Sedang', 'Berat');
+// nilai lama lain yang maknanya sama ikut dikenali
+export function levelAktivitasDariDb(v: unknown): LevelAktivitas | null {
+  const s = String(v ?? '').trim().toLowerCase();
+  if (['ringan', 'rendah', 'low'].includes(s)) return 'low';
+  if (['sedang', 'medium'].includes(s)) return 'medium';
+  if (['berat', 'tinggi', 'high'].includes(s)) return 'high';
+  return null;
+}
+
 export class Profil {
   // Atribut (- private sesuai Class Diagram DPPL)
   private nama: string;
@@ -57,7 +74,12 @@ export class Profil {
   }
 
   // Implementasi Algoritma 3.4.1 "HitungKebutuhanNutrisi"
-  public hitungKebutuhanNutrisi(usia: number = 21): KebutuhanNutrisiResult {
+  // Catatan: gender selain 'Pria' dihitung dengan rumus wanita, jadi pemanggil harus memastikan
+  // jenis kelamin sudah diisi (lihat Kebutuhan_Nutrisi.hitungOtomatis()).
+  public hitungKebutuhanNutrisi(
+    usia: number = 21,
+    faktorAktivitas: number = FAKTOR_AKTIVITAS_BAWAAN
+  ): KebutuhanNutrisiResult {
     let bmr = 0;
 
     if (this.gender === 'Pria') {
@@ -66,7 +88,7 @@ export class Profil {
       bmr = 447.593 + 9.247 * this.beratBadan + 3.098 * this.tinggiBadan - 4.330 * usia;
     }
 
-    const targetKalori = Math.round(bmr * 1.2); // Faktor aktivitas ringan
+    const targetKalori = Math.round(bmr * faktorAktivitas); // DPPL: 1,2 (aktivitas ringan)
     const protein = Math.round((targetKalori * 0.15) / 4);
     const lemak = Math.round((targetKalori * 0.25) / 9);
     const karbohidrat = Math.round((targetKalori * 0.60) / 4);

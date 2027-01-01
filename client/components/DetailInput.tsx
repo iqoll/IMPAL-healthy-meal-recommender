@@ -15,6 +15,7 @@ interface DetailInputProps {
   autoCapitalize?: 'none' | 'words';
   suffix?: string;                // Satuan setelah angka (kcal, kg, cm)
   error?: string;
+  hint?: string;                  // Keterangan abu-abu di bawah kotak (tidak tampil saat ada error)
   editable?: boolean;
 }
 
@@ -27,6 +28,7 @@ export default function DetailInput({
   autoCapitalize = 'none',
   suffix,
   error,
+  hint,
   editable = true,
 }: DetailInputProps) {
   return (
@@ -64,7 +66,11 @@ export default function DetailInput({
         </View>
       </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <Text style={styles.error}>{error}</Text>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
+      ) : null}
     </View>
   );
 }
@@ -123,5 +129,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 12,
     color: colors.alert,
+  },
+  hint: {
+    marginTop: 4,
+    fontSize: 12,
+    fontFamily: fonts.regular,
+    color: '#888888',
   },
 });

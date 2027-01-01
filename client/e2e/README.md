@@ -35,7 +35,8 @@ npm run e2e -- meals --docs    # screenshot langsung menimpa docs/screenshots
 | `profil` | DUPL-11 | Personal Details: Age, Gender, Diet Goal, Activity Level (validasi, simpan, muat ulang, kosongkan) |
 | `meals` | DUPL-03, 04, 06 | Catat, edit, hapus makanan; riwayat per tanggal & Calendar |
 | `target` | DUPL-07, 08 | Target kalori & nutrisi, target hidrasi & catat minum |
-| `ai` | DUPL-05, DUPL-07 no. 12 | Rekomendasi AI → Daily Meals. **Memanggil AI sungguhan** (perlu `OPENROUTER_API_KEY`, ±1–2 menit) |
+| `otomatis` | DUPL-07 no. 20–28 | Target kalori otomatis dari profil (berat, tinggi, usia, gender, Activity Level), termasuk setelah Update Weight |
+| `ai` | DUPL-05, DUPL-07 no. 12, 19 | Rekomendasi AI → Daily Meals. **Memanggil AI sungguhan** (perlu `OPENROUTER_API_KEY`, ±1–2 menit) |
 | `ingredients` | DUPL-09 | Bahan makanan |
 | `whitebox` | — | 15 jalur independen `validasiLog()` (`docs/whitebox.md`) lewat API |
 

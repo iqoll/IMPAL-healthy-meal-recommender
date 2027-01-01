@@ -14,23 +14,25 @@ export interface PersonalDetailsData {
   phoneNumber: string;                  // '' = belum diisi
   age: number | null;                   // yrs
   gender: Gender | null;                // null = belum diisi
-  caloriesGoal: number | null;          // kcal
+  caloriesGoal: number | null;          // kcal, diisi sendiri; null = pakai target otomatis
+  caloriesGoalAuto: number | null;      // kcal, dihitung server dari profil (hanya dibaca)
   weightKg: number | null;              // kg
   heightCm: number | null;              // cm
   dietGoal: string;                     // '' = belum diisi
   activityLevel: ActivityLevel | null;  // null = belum diisi
 }
 
-// Bentuk data dari / ke backend (GET & PUT /api/profile)
+// Bentuk data dari / ke backend (GET & PUT /api/profile). caloriesGoalAuto hanya dikirim server.
 export interface PersonalDetailsJSON
-  extends Omit<PersonalDetailsData, 'phoneNumber' | 'dietGoal'> {
+  extends Omit<PersonalDetailsData, 'phoneNumber' | 'dietGoal' | 'caloriesGoalAuto'> {
   phoneNumber: string | null;
   dietGoal: string | null;
+  caloriesGoalAuto?: number | null;
 }
 
-// Representasi data saat diedit di form (semuanya string).
+// Representasi data saat diedit di form (semuanya string). caloriesGoalAuto tidak bisa diedit.
 export type PersonalDetailsForm = {
-  [K in keyof PersonalDetailsData]: string;
+  [K in Exclude<keyof PersonalDetailsData, 'caloriesGoalAuto'>]: string;
 };
 
 export type FieldErrors = Partial<Record<keyof PersonalDetailsForm, string>>;
@@ -71,6 +73,7 @@ export default class PersonalDetails {
   get age(): number | null { return this.data.age; }
   get gender(): Gender | null { return this.data.gender; }
   get caloriesGoal(): number | null { return this.data.caloriesGoal; }
+  get caloriesGoalAuto(): number | null { return this.data.caloriesGoalAuto; }
   get weightKg(): number | null { return this.data.weightKg; }
   get heightCm(): number | null { return this.data.heightCm; }
   get dietGoal(): string { return this.data.dietGoal; }
@@ -85,7 +88,12 @@ export default class PersonalDetails {
       ? PersonalDetails.EMPTY_LABEL
       : PersonalDetails.GENDER_LABELS[this.gender];
   }
-  get caloriesGoalLabel(): string { return this.caloriesGoal === null ? PersonalDetails.EMPTY_LABEL : `${this.caloriesGoal} kcal`; }
+  // Calories Goal kosong = target otomatis dari profil (jika profilnya sudah lengkap)
+  get caloriesGoalLabel(): string {
+    if (this.caloriesGoal !== null) return `${this.caloriesGoal} kcal`;
+    if (this.caloriesGoalAuto !== null) return `${this.caloriesGoalAuto} kcal (auto)`;
+    return PersonalDetails.EMPTY_LABEL;
+  }
   get weightLabel(): string { return this.weightKg === null ? PersonalDetails.EMPTY_LABEL : `${this.weightKg}kg`; }
   get heightLabel(): string { return this.heightCm === null ? PersonalDetails.EMPTY_LABEL : `${this.heightCm}cm`; }
   get dietGoalLabel(): string { return this.dietGoal || PersonalDetails.EMPTY_LABEL; }
@@ -117,11 +125,13 @@ export default class PersonalDetails {
   }
 
   toJSON(): PersonalDetailsJSON {
-    return {
+    const json: PersonalDetailsJSON = {
       ...this.data,
       phoneNumber: this.phoneNumber || null,
       dietGoal: this.dietGoal || null,
     };
+    delete json.caloriesGoalAuto; // dihitung server, tidak dikirim
+    return json;
   }
 
   static fromJSON(json: PersonalDetailsJSON): PersonalDetails {
@@ -131,6 +141,7 @@ export default class PersonalDetails {
       age: json.age ?? null,
       gender: json.gender ?? null,
       caloriesGoal: json.caloriesGoal ?? null,
+      caloriesGoalAuto: json.caloriesGoalAuto ?? null,
       weightKg: json.weightKg ?? null,
       heightCm: json.heightCm ?? null,
       dietGoal: json.dietGoal ?? '',
@@ -204,6 +215,7 @@ export default class PersonalDetails {
         age,
         gender,
         caloriesGoal: caloriesGoal === null ? null : Math.round(caloriesGoal),
+        caloriesGoalAuto: null, // diisi lagi dari balasan server setelah disimpan
         weightKg,
         heightCm,
         dietGoal,

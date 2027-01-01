@@ -163,7 +163,10 @@ public generateMenu(): Menu_Makanan {
   // Hasilnya disimpan di contextMemory lalu dipakai oleh processQuery().
   public async loadKonteksData(userId: number): Promise<KonteksPengguna> {
     const preferensi = (await Preferensi.getPreferences(userId))?.getPreferences() ?? null;
-    const kebutuhanNutrisi = (await Kebutuhan_Nutrisi.getNutrisiData(userId))?.getNutrisiData() ?? null;
+    // Target yang sama dengan Home & Meals: tersimpan (getNutrisiData), otomatis dari profil, atau bawaan
+    // 2000 kcal. Sebelumnya hanya target tersimpan, sehingga pengguna tanpa target mendapat target
+    // protein tebakan model di kartu menu (bug no. 8 di docs/log-uji.md).
+    const kebutuhanNutrisi = (await Kebutuhan_Nutrisi.targetHarianNutrisi(userId)).nutrisi.getNutrisiData();
     const bahanMakanan = await Bahan_Makanan.readAllBahanSorted(userId);
 
     const konteks: KonteksPengguna = { preferensi, kebutuhanNutrisi, bahanMakanan };
