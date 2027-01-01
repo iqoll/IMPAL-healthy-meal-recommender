@@ -4,7 +4,7 @@ Bahan untuk mengisi Dokumen Uji Perangkat Lunak (DUPL). Isinya hanya pengujian y
 
 Catatan pembacaan:
 - Semua waktu dalam WIB.
-- Kode yang diuji sudah masuk `main` lewat Pull Request #1 (commit `00bc9e3`). Perubahan 23–25 Des (halaman Notification, Personal Details, kartu sukses, serta kartu sukses dan tombol Recipe di Chat AI) masuk lewat Pull Request #5–#7. Gender (jenis kelamin) di Personal Details ditambahkan 25 Des malam lewat Pull Request #9 (`7f5df1a`). Target kalori otomatis dari profil, sekaligus perbaikan bug no. 8, ditambahkan 1 Jan 2027 di branch `feat/target-otomatis` (commit `98a957a`). Kode terakhir yang diuji adalah `98a957a` untuk fitur yang diuji 1 Jan (lihat di bawah), `7f5df1a` untuk DUPL-11 pada 25 Des malam, dan `cffa5df` untuk fitur lain.
+- Kode yang diuji sudah masuk `main` lewat Pull Request #1 (commit `00bc9e3`). Perubahan 23–25 Des (halaman Notification, Personal Details, kartu sukses, serta kartu sukses dan tombol Recipe di Chat AI) masuk lewat Pull Request #5–#7. Gender (jenis kelamin) di Personal Details ditambahkan 25 Des malam lewat Pull Request #9 (`7f5df1a`). Target kalori otomatis dari profil, sekaligus perbaikan bug no. 8, ditambahkan 1 Jan 2027 di branch `feat/target-otomatis` (commit `98a957a`, PR #11). Verifikasi email dengan kode OTP, aturan password baru, dan batas login gagal ditambahkan 1 Jan 2027 sore di branch `feat/otp` (commit `c4aff35`). Kode terakhir yang diuji adalah `c4aff35` untuk fitur yang diuji 1 Jan sore (DUPL-01, DUPL-03, DUPL-04, DUPL-06 sampai DUPL-11, dan white box; lihat di bawah), `98a957a` untuk DUPL-05 serta DUPL-07 no. 12 dan 19, dan `cffa5df` atau yang lebih lama untuk butir yang tidak ada di skrip uji (misalnya DUPL-02).
 - **Uji ulang 21 Des pagi (06.48–06.57):** semua butir uji lewat layar (UI) dijalankan ulang pada kode `main`, sekaligus mengambil screenshot ke `docs/screenshots/`. Screenshot ini sudah diganti dengan hasil uji ulang 25 Des.
   - Butir yang dulu bertanda (pra-merge), yaitu yang diuji sebelum branch digabung, kini juga sudah diuji ulang. Tanda itu dihapus dan pengamatannya diganti dengan hasil uji ulang. Pengamatan yang berbeda dari catatan lama dirangkum di bagian 4.1.
   - Butir uji API tidak diulang, kecuali 15 jalur white box `POST /api/meals/log` (lihat [whitebox.md](whitebox.md)).
@@ -20,6 +20,12 @@ Catatan pembacaan:
   - `ai` (DUPL-05, DUPL-07 no. 12 dan 19) 14.59–15.02: 14 dari 14 lolos, termasuk DUPL-07 no. 19 yang sebelumnya Ditolak.
   - Typecheck server 0 error; typecheck dan lint client hanya menampilkan masalah lama.
   - Screenshot baru: DUPL-07_23, DUPL-07_24, DUPL-07_24b. DUPL-07_19 diganti. Screenshot lain tidak diganti. Perbedaan hasilnya dirangkum di bagian 4.3.
+- **Uji 1 Jan 2027 sore (OTP, aturan password, batas login):** pada kode `c4aff35` (di-commit 17.24; file kodenya terakhir diubah 16.43, sebelum uji dimulai), di database uji terpisah (port 3307).
+  - `otp` (DUPL-01 no. 15–33, butir baru) 16.46–16.48: 19 dari 19 lolos.
+  - `auth` (DUPL-01 no. 1–9 dan 12–14) 16.48–16.49: 12 dari 12 lolos.
+  - Uji regresi 16.50–16.59, karena akun uji sekarang harus terverifikasi: `navigasi` 7/7, `profil` 10/10, `otomatis` 9/9, `target` semua lolos kecuali DUPL-08 no. 22 (bagian 6), `whitebox` 15/15, `ingredients` 4/4, `meals` 30/30. `ai` tidak dijalankan ulang karena memanggil AI sungguhan.
+  - Typecheck server 0 error; typecheck dan lint client hanya menampilkan masalah lama.
+  - Screenshot DUPL-01_02 dan _03 diganti, dan 9 screenshot DUPL-01 baru ditambahkan. Tujuh screenshot DUPL-01 lainnya juga diambil ulang, tetapi filenya sama persis dengan screenshot 25 Des. Perbedaan hasilnya dirangkum di bagian 4.3.
 - **Pengujian unit** (white box dan pengujian kelas) dikerjakan 21 Des pagi: [whitebox.md](whitebox.md) dan [unit-test.md](unit-test.md). Diulang 25 Des pada kode `cffa5df`: 38 kasus uji kelas dan 15 jalur white box lolos. File yang diuji (`server/routes/meals.ts` dan `client/models/Ingredient.ts`) tidak berubah sejak 21 Des, jadi kedua dokumen itu tetap berlaku.
 - **Analisis statis 25 Des** (kode `cffa5df`): typecheck client hanya menampilkan 6 error lama di `components/FloatingTabBar.tsx` dan `app/(tabs)/_layout.tsx`; lint client 2 error dan 7 warning lama; typecheck server 0 error.
 - **[PERLU DICEK]** menandai detail yang tidak bisa dipastikan dari catatan sesi.
@@ -35,7 +41,7 @@ Catatan pembacaan:
 **Tujuan:** membantu pengguna makan sesuai kebutuhan gizinya, dengan memanfaatkan bahan yang tersedia, terutama yang paling cepat kedaluwarsa.
 
 **Fitur utama / use case:**
-1. Registrasi dan login
+1. Registrasi dan login, termasuk verifikasi email dengan kode OTP dan batas login gagal
 2. Rekomendasi menu oleh Chat AI (Sequence Diagram #6)
 3. Mencatat makanan (Log Food: form manual dan daftar "My meals")
 4. Mengedit dan menghapus catatan makanan (geser item, form edit)
@@ -52,7 +58,7 @@ Catatan pembacaan:
 | Bagian | Teknologi |
 |---|---|
 | Client (mobile) | Expo SDK 58 (`expo ~58.0.22`), React Native 0.88.1, React 19.3, Expo Router `~58.0.29`, TypeScript `~6.0.3`, `expo-secure-store` (sesi login), `@expo/vector-icons` |
-| Server (backend) | Node.js, Express `^5.2.1`, TypeScript, `tsx` (dev), `jsonwebtoken` (JWT), `bcryptjs` (hash password), `mysql2` |
+| Server (backend) | Node.js, Express `^5.2.1`, TypeScript, `tsx` (dev), `jsonwebtoken` (JWT), `bcryptjs` (hash password), `mysql2`, `nodemailer` `^11.4.1` (email kode OTP) |
 | Database | MySQL/MariaDB (XAMPP), database `maseh_db` |
 | AI | OpenRouter API, dipanggil dari `server/models/Sistem_AI.ts` lewat `server/services/openrouter.ts`. `OPENROUTER_MODEL` di `server/.env` kosong (dicek 21 Des), jadi dipakai model default di kode: `meta/muse-ember-1.1:free` (utama) dan `nvidia/nemotron-3.5-super-vl:free` (cadangan bila model utama gagal). Default ini tidak berubah sejak commit `9fb4b9a` (13 Des), dan `OPENROUTER_MODEL` masih kosong saat dicek 25 Des. Model yang menjawab pada 13–21 Des tidak tercatat. Pada 23 Des, model utama menolak semua permintaan dengan `404: This model is unavailable for free`, sehingga semua jawaban yang tercatat 23 Des datang dari model cadangan (dilihat dari field `model` di respons OpenRouter; lihat bug no. 11). Batas waktu menunggu jawaban AI: 45 detik sampai 23 Des, lalu 75 detik di server dan 90 detik di aplikasi sejak commit `78597ed` |
 
@@ -72,8 +78,9 @@ Catatan pembacaan:
 | Server API | Express di port 5000 (`npm run dev`). Pada 13 Des tes AI, pada uji 23 Des, dan pada uji ulang 21 dan 25 Des, memakai server terpisah di port 5055 |
 | Database | MariaDB 10.4.32 (XAMPP) di 127.0.0.1:3306 |
 | Database uji ulang 21 Des | MariaDB XAMPP gagal start pada 21 Des pagi karena redo log InnoDB-nya rusak ("Missing MLOG_CHECKPOINT"). Uji ulang memakai **salinan** database: folder data disalin, `maseh_db` di-dump dalam mode pemulihan, lalu diimpor ke instance MariaDB 10.4.32 terpisah di port 3307. Folder data XAMPP asli tidak diubah |
-| Database uji 23 dan 25 Des | Instance MariaDB 10.4.32 terpisah di port 3307 lagi, diisi dari dump 21 Des. Tujuannya agar database XAMPP yang dipakai sehari-hari tidak tersentuh oleh tes. Tes memakai akun sementara yang dibuat dan dihapus oleh skrip |
+| Database uji 23 dan 25 Des, 1 Jan 2027 | Instance MariaDB 10.4.32 terpisah di port 3307 lagi, diisi dari dump 21 Des. Tujuannya agar database XAMPP yang dipakai sehari-hari tidak tersentuh oleh tes. Tes memakai akun sementara yang dibuat dan dihapus oleh skrip |
 | Uji API | `curl` dan `fetch` Node.js |
+| Email kode OTP (1 Jan 2027) | Uji otomatis: server dijalankan dengan `EMAIL_FOLDER`, sehingga email ditulis sebagai file JSON, lalu skrip membaca kodenya dari file itu. Jalur SMTP dicek dengan server SMTP palsu lokal (skrip Node.js, port 2525). Pengiriman sungguhan lewat Gmail hanya dicoba oleh pemilik proyek (lihat DUPL-01) |
 | Unit test | Jest 30.5.2 dengan `jest-expo` 58.0.17 (preset `jest-expo/node`) |
 | Analisis statis | `npx tsc --noEmit` (typecheck) dan `npx expo lint` |
 
@@ -85,11 +92,11 @@ Catatan pembacaan:
 **Metode pengujian yang dilakukan:**
 1. **Black box lewat UI:** skrip Playwright membuka aplikasi web, mengisi form, menekan tombol, menggeser item, lalu memeriksa teks di layar dan mengambil tangkapan layar. Kondisi server mati disimulasikan dengan memblokir request API di browser.
 2. **Black box lewat API:** request HTTP langsung ke endpoint server, dengan data valid maupun salah, lalu memeriksa kode status dan isi respons.
-3. **Pemeriksaan database:** setelah aksi di UI atau API, isi tabel (`log_kalender`, `menu_makanan`, `kebutuhan_nutrisi`, `log_asupan_air`) dicek dengan query SQL.
+3. **Pemeriksaan database:** setelah aksi di UI atau API, isi tabel (`log_kalender`, `menu_makanan`, `kebutuhan_nutrisi`, `log_asupan_air`; sejak 1 Jan 2027 juga `pengguna`, `kode_otp`, dan `login_gagal`) dicek dengan query SQL.
 4. **Analisis statis:** typecheck dan lint setiap kali kode berubah.
 5. **Diagnosis AI langsung di server (23 Des):** skrip memanggil `Sistem_AI.processQuery()` berulang kali, tanpa lewat layar, dengan pertanyaan dan data profil yang mirip akun pengguna (alergi udang dan kacang tanah, tidak suka pare dan terong, telur kedaluwarsa hari ini). Yang dicatat untuk tiap jawaban: ada tidaknya kartu menu (`recipe`), model yang menjawab, dan lama jawaban. Dipakai untuk mencari penyebab bug no. 10 dan 11.
 
-Pengujian dijalankan oleh asisten AI (Claude Code) memakai skrip otomatis, bukan diklik manual. Akun yang dipakai: akun demo `demo@example.com` (Haiqal Demo) dan akun sementara `tes-merge-1/2`, `tes-target-1/2`, `tes-login-1` `@example.com`. Pada uji ulang 21 Des ditambah `tes-dupl-1` sampai `tes-dupl-5` dan `tes-wb-1` `@example.com`, pada 23 dan 25 Des ditambah `tes-nav-1` dan `tes-pd-1` `@example.com`, dan pada 1 Jan 2027 ditambah `tes-auto-1@example.com`. Akun sementara dihapus setelah tes selesai.
+Pengujian dijalankan oleh asisten AI (Claude Code) memakai skrip otomatis, bukan diklik manual. Akun yang dipakai: akun demo `demo@example.com` (Haiqal Demo) dan akun sementara `tes-merge-1/2`, `tes-target-1/2`, `tes-login-1` `@example.com`. Pada uji ulang 21 Des ditambah `tes-dupl-1` sampai `tes-dupl-5` dan `tes-wb-1` `@example.com`, pada 23 dan 25 Des ditambah `tes-nav-1` dan `tes-pd-1` `@example.com`, pada 1 Jan 2027 siang ditambah `tes-auto-1@example.com`, dan pada 1 Jan 2027 sore ditambah `tes-otp-1`, `tes-otp-2`, `tes-pw-1` sampai `tes-pw-3`, dan `tes-lock-1` `@example.com`. Email `tes-lock-x@example.com` dan `tes-pw-9@example.com` dipakai tanpa akun (login ke email yang tidak terdaftar dan pendaftaran yang ditolak). Akun sementara dan catatan login gagalnya dihapus setelah tes selesai.
 
 Metode tambahan pada 21 Des: **white box** (basis path testing, 15 jalur) dan **pengujian kelas** dengan Jest (38 kasus).
 
@@ -99,7 +106,7 @@ Metode tambahan pada 21 Des: **white box** (basis path testing, 15 jalur) dan **
 
 | Kode | Modul / Use Case | File terkait |
 |---|---|---|
-| DUPL-01 | Registrasi & Login | `client/app/login.tsx`, `client/app/register.tsx`, `client/components/LoginForm.tsx`, `client/components/RegisterForm.tsx`, `client/services/session.ts`, `server/routes/auth.ts` |
+| DUPL-01 | Registrasi & Login | `client/app/login.tsx`, `client/app/register.tsx`, `client/app/verify-email.tsx`, `client/components/LoginForm.tsx`, `client/components/RegisterForm.tsx`, `client/components/OtpCodeInput.tsx`, `client/utils/validation.ts`, `client/services/session.ts`, `server/routes/auth.ts`, `server/services/otp.ts`, `server/services/email.ts`, `server/services/batasLogin.ts`, `server/utils/password.ts`, `server/database/migrasi/004-otp.sql` |
 | DUPL-02 | Rekomendasi Menu oleh Chat AI | `server/models/Sistem_AI.ts`, `server/models/Preferensi.ts`, `server/models/Bahan_Makanan.ts`, `server/models/Kebutuhan_Nutrisi.ts`, `server/routes/chat.ts`, `server/database/seed-rekomendasi.js`, `client/services/chat.ts` |
 | DUPL-03 | Mencatat Makanan (Log Food) | `client/app/(tabs)/meals.tsx`, `client/components/log-food/LogFoodSheet.tsx`, `client/components/log-food/NewMealForm.tsx`, `client/components/log-food/MealOptionCard.tsx`, `client/shared/SuccessPopup.tsx`, `client/services/meals.ts`, `server/routes/meals.ts` |
 | DUPL-04 | Mengedit & Menghapus Catatan Makanan | `client/components/meals/EditMealSheet.tsx`, `client/components/meals/MealItem.tsx`, `client/components/meals/MealGroup.tsx`, `client/shared/SwipeableRow.tsx`, `server/routes/meals.ts` |
@@ -121,15 +128,42 @@ Nomor butir berurutan dalam satu use case, dan nama screenshot mengikuti nomor i
 
 Alur yang diuji: membuka aplikasi tanpa login, mendaftar akun baru, diarahkan ke Login, lalu masuk ke Home. Waktu uji: 20 Des 23:30–23:36 dan 21 Des 00:02 (login), serta 21 Des 00:35 (registrasi, setelah perbaikan login dari branch `database` digabung). Layar 390×844. Uji ulang 21 Des 06:48: semua butir UI memberi hasil yang sama. Uji ulang 25 Des 10:18–10:19 (kode `cffa5df`, akun `tes-login-1`): hasilnya sama.
 
+- **Uji 1 Jan 2027 sore** (kode `c4aff35`): alurnya berubah karena OTP. Setelah Sign Up, pengguna masuk ke halaman kode "Verify Your Email", dan baru masuk Home setelah kodenya benar. Skrip `auth` 16.48–16.49: 12 dari 12 lolos; butir 1, 4–7, dan 9 hasilnya sama dengan sebelumnya. Skrip `otp` (no. 15–33) 16.46–16.48: 19 dari 19 lolos.
+
+**Verifikasi email dengan kode OTP (sejak 1 Jan 2027).**
+- Kode 6 digit dikirim ke email saat Sign Up. Kode berlaku 10 menit dan hanya kode terbaru yang berlaku. Database hanya menyimpan HMAC-SHA256 kode, bukan kodenya.
+- Kirim ulang paling cepat 60 detik setelah kode terakhir, maksimal 5 kode per jam. Kode salah maksimal 5 kali, setelah itu harus minta kode baru.
+- Login dengan password benar pada akun yang belum terverifikasi diarahkan ke halaman kode. Kode benar langsung masuk Home. Email yang belum terverifikasi boleh didaftarkan ulang; nama dan passwordnya diganti.
+- Aturan password: 8–64 karakter tanpa spasi, wajib ada huruf kecil, huruf besar, dan angka. Simbol apa pun boleh. Pesan error hanya menyebut syarat yang belum terpenuhi.
+- Batas login: 5 kali gagal dalam 15 menit membuat login dikunci 15 menit. Dihitung per email, termasuk email yang tidak terdaftar.
+- Akun yang sudah ada sebelum migrasi 004 (termasuk `demo@example.com`) ditandai terverifikasi oleh migrasi itu.
+- Cara uji: email ditulis server ke `EMAIL_FOLDER`, lalu skrip membaca kodenya dari sana. Untuk menguji kedaluwarsa, jeda kirim ulang, batas per jam, dan kunci login tanpa menunggu 1–60 menit, skrip memundurkan kolom waktu di database. Akun uji fitur lain ditandai terverifikasi langsung di database oleh `akunBaru` di `e2e/lib/helper.js`.
+
+Nomor 12–33 ditambahkan 1 Jan 2027, sehingga nomornya tidak berurutan di dalam tabel.
+
+**Pemeriksaan lain 1 Jan 2027 (di luar skrip `auth` dan `otp`):**
+- 16.44, migrasi 004 pada salinan database (port 3307): keempat akun lama langsung terverifikasi, dan kolom `email_terverifikasi_pada` berdefault NULL. Migrasi dijalankan ulang setelah akun uji `tes-migrasi-1` yang belum terverifikasi ditambahkan; akun itu tetap belum terverifikasi (lalu dihapus).
+- `setup.sql` dicoba untuk database baru dengan nama sementara: akun demo terverifikasi, tabel `kode_otp` dan `login_gagal` terbentuk, dan migrasi 004 sesudahnya tidak error. Database sementara itu lalu dihapus.
+- Mode pengiriman email dicek dengan skrip: tanpa SMTP, isi email tampil di terminal server; dengan `NODE_ENV=production` tanpa SMTP, pengiriman ditolak; dengan server SMTP palsu lokal, email diterima dengan From, To, dan Subject yang benar; dengan port SMTP tertutup, hasilnya 502 "Email kode verifikasi gagal dikirim. Coba lagi beberapa saat lagi.", kode tidak tertinggal di database, dan permintaan berikutnya tidak terhalang jeda 60 detik.
+- 17.11, migrasi 004 dijalankan di database utama (port 3306) setelah database dicadangkan: 4 akun, semuanya terverifikasi. Server di port 5000 lalu menjawab login email uji yang tidak terdaftar dengan HTTP 401 "Email atau password salah." (catatan gagalnya dihapus).
+- **Dicoba pemilik proyek, bukan skrip:** setelah SMTP Gmail diisi di `server/.env`, pemilik proyek mendaftar dengan alamat emailnya sendiri dan melaporkan bahwa kode OTP masuk ke email. Waktunya setelah 17.11; jam persisnya tidak tercatat. Apakah kode itu lalu dimasukkan dan berhasil masuk Home tidak dilaporkan [PERLU DICEK].
+
 **Kasus Data Normal**
 
 | No | Data Masukan / Aksi | Yang Diharapkan | Pengamatan (hasil yang dilihat) | Kesimpulan | Screenshot |
 |---|---|---|---|---|---|
 | 1 | Buka aplikasi tanpa sesi login | Halaman Login tampil | Halaman "Welcome back" tampil, URL `/login` | Diterima | DUPL-01_01.png |
-| 2 | Register: nama "Tes Login", email `tes-login-1@example.com`, password & ulangi password "Password123", tap Sign Up | Akun dibuat, pindah ke halaman Login | Pindah ke Login dengan kotak hijau "Registrasi berhasil! Silakan masuk dengan akun baru Anda." | Diterima | DUPL-01_02.png |
-| 3 | Lanjutan butir 2: lihat kolom email di Login | Email terisi otomatis | Kolom email berisi `tes-login-1@example.com` | Diterima | DUPL-01_03.png |
-| 4 | Login dengan `tes-login-1@example.com` / "Password123" | Masuk ke Home | Home tampil dengan nama "Tes Login". Login lewat form juga berhasil dengan akun `tes-merge-2@example.com` (20 Des) | Diterima | DUPL-01_04.png |
+| 2 | Register: nama "Tes Login", email `tes-login-1@example.com`, password & ulangi password "Password123", tap Sign Up | Sampai 25 Des: akun dibuat, pindah ke halaman Login. Sejak 1 Jan 2027: akun dibuat, pindah ke halaman kode OTP, dan kode dikirim ke email | 20–25 Des: pindah ke Login dengan kotak hijau "Registrasi berhasil! Silakan masuk dengan akun baru Anda.". 1 Jan 2027: halaman "Verify Your Email" tampil dengan alamat `tes-login-1@example.com` (URL `/verify-email`), "Code expires in 9:58", dan "Resend in 0:58". Satu email OTP terkirim dengan subjek "Kode verifikasi MASEH: " diikuti 6 digit. Kolom `email_terverifikasi_pada` masih NULL | Diterima | DUPL-01_02.png |
+| 3 | Lanjutan butir 2: sampai 25 Des, lihat kolom email di Login; sejak 1 Jan 2027, tap "Back to Log In" di halaman kode | Email terisi otomatis | Kolom email berisi `tes-login-1@example.com` (juga 1 Jan 2027) | Diterima | DUPL-01_03.png |
+| 4 | Login dengan `tes-login-1@example.com` / "Password123" | Masuk ke Home | Home tampil dengan nama "Tes Login". Login lewat form juga berhasil dengan akun `tes-merge-2@example.com` (20 Des). 1 Jan 2027: setelah email diverifikasi (no. 14), login di browser baru tanpa sesi langsung masuk Home | Diterima | DUPL-01_04.png |
 | 5 | Muat ulang halaman setelah login | Tetap login | Home langsung tampil tanpa login ulang | Diterima | DUPL-01_05.png |
+| 12 | (sejak 1 Jan 2027) Lanjutan butir 3: login `tes-login-1@example.com` / "Password123" sebelum email diverifikasi | Tidak masuk Home, diarahkan ke halaman kode. Kode lama yang masih berlaku tidak dikirim ulang | Halaman "Verify Your Email" dengan kotak hijau "Email belum diverifikasi. Masukkan kode yang dikirim ke email kamu.", "Code expires in 9:55", "Resend in 0:55". Jumlah email OTP tetap 1 | Diterima | DUPL-01_12.png |
+| 14 | Lanjutan butir 13: masukkan kode 6 digit dari email | Email terverifikasi, langsung masuk Home | Home "Hello, Tes Login!" tampil tanpa login ulang. Kolom `email_terverifikasi_pada` terisi (16.49) | Diterima | DUPL-01_14.png |
+| 15 | API `POST /api/auth/register` akun `tes-otp-1`, lalu baca email OTP dan tabel `kode_otp` | Kode 6 digit dikirim dan berlaku 10 menit. Database tidak menyimpan kode aslinya | HTTP 201 "Akun dibuat. Masukkan kode verifikasi yang dikirim ke email kamu.", `berlakuDetik` 600, `kirimUlangDetik` 60. Subjek email "Kode verifikasi MASEH: " diikuti 6 digit, isinya menyebut "berlaku 10 menit". Kolom `kode_hash` 64 karakter dan tidak memuat kodenya; `kedaluwarsa_pada` 600 detik setelah `dibuat_pada` | Diterima | – (uji API) |
+| 18 | Halaman kode akun `tes-otp-1` setelah jeda 60 detik lewat (kolom `dibuat_pada` dimundurkan 61 detik, lalu login lagi): tap "Resend Code" | Kode baru dikirim dan hitung mundur mulai lagi. Kode lama tidak berlaku | Kotak hijau "Kode baru sudah dikirim ke email kamu.", "Code expires in 10:00", "Resend in 1:00". Email OTP kedua terkirim dengan kode yang berbeda. Kode lama lewat API: HTTP 400 "Kode salah. Sisa 4 percobaan." | Diterima | DUPL-01_18.png |
+| 24 | API register `tes-pw-1` dengan password "Password#123" | Diterima (simbol # boleh) | HTTP 201 "Akun dibuat. Masukkan kode verifikasi yang dikirim ke email kamu." | Diterima | – (uji API) |
+| 31 | Lanjutan butir 30: waktu kunci dilewati (kolom `terkunci_sampai` dan `gagal_pertama_pada` dimundurkan), lalu login dengan password benar | Login berhasil, hitungan gagal dihapus | HTTP 200 dengan token. Baris `login_gagal` untuk email itu: 0 | Diterima | – (uji API) |
+| 32 | Login salah 4 kali, lalu login benar, lalu salah 1 kali lagi | Login berhasil me-reset hitungan gagal | 4 kali HTTP 401, lalu HTTP 200, lalu HTTP 401 "Email atau password salah." dengan `sisaPercobaan` 4 (tidak terkunci) | Diterima | – (uji API) |
 
 **Kasus Data Salah / Edge Case**
 
@@ -137,10 +171,25 @@ Alur yang diuji: membuka aplikasi tanpa login, mendaftar akun baru, diarahkan ke
 |---|---|---|---|---|---|
 | 6 | Tap Log In dengan email dan password kosong | Tidak bisa login, muncul pesan | Dialog "Email dan password tidak boleh kosong" | Diterima | DUPL-01_06.png |
 | 7 | Sign Up saat server tidak bisa dihubungi (request API diblokir) | Pesan gagal, tetap di Register, isian tidak hilang | Dialog "Gagal terhubung ke server. Pastikan backend aktif." Tetap di Register; Sign Up berikutnya berhasil tanpa mengisi ulang | Diterima | DUPL-01_07.png |
-| 8 | Register lagi dengan email yang sudah terdaftar (`tes-login-1@example.com`) | Ditolak dengan pesan | Dialog "Gagal Registrasi / Email sudah terdaftar." | Diterima | DUPL-01_08.png |
+| 8 | Register lagi dengan email yang sudah terdaftar (`tes-login-1@example.com`) | Ditolak dengan pesan | Dialog "Gagal Registrasi / Email sudah terdaftar.". 1 Jan 2027: akun sudah diverifikasi lebih dulu (no. 14), hasilnya sama. Email yang belum terverifikasi boleh didaftarkan ulang (no. 23) | Diterima | DUPL-01_08.png |
 | 9 | Login dengan password salah "Salah12345" | Ditolak, tetap di Login | Dialog "Gagal Login / Email atau password salah.", halaman Login tetap tampil | Diterima | DUPL-01_09.png |
-| 10 | API `POST /api/auth/register` dengan password "password123" (tanpa huruf besar) | Ditolak | HTTP 400 "Password minimal 8 karakter, harus mengandung huruf besar, huruf kecil, dan angka." (teramati saat menyiapkan akun tes) | Diterima | – (uji API) |
-| 11 | API `POST /api/auth/login` dengan akun yang belum terdaftar | Ditolak | HTTP 401 "Email atau password salah." | Diterima | – (uji API) |
+| 10 | API `POST /api/auth/register` dengan password "password123" (tanpa huruf besar) | Ditolak | Sampai 25 Des: HTTP 400 "Password minimal 8 karakter, harus mengandung huruf besar, huruf kecil, dan angka." (teramati saat menyiapkan akun tes). 1 Jan 2027, setelah aturan password diubah: HTTP 400 "Password harus mengandung huruf besar." (no. 25) | Diterima | – (uji API) |
+| 11 | API `POST /api/auth/login` dengan akun yang belum terdaftar | Ditolak | HTTP 401 "Email atau password salah.". 1 Jan 2027: sama (no. 33) | Diterima | – (uji API) |
+| 13 | (sejak 1 Jan 2027) Lanjutan butir 12: masukkan kode 6 digit yang salah | Ditolak, sisa percobaan disebut, isian dikosongkan | Kotak merah "Kode salah. Sisa 4 percobaan.", keenam kotak bergaris merah dan kosong. Email belum terverifikasi | Diterima | DUPL-01_13.png |
+| 16 | API `POST /api/auth/otp/resend` tepat setelah register (`tes-otp-1`) | Ditolak, harus menunggu 60 detik | HTTP 429 "Tunggu 57 detik sebelum meminta kode baru.", `tungguDetik` 57. Tidak ada email baru | Diterima | – (uji API) |
+| 17 | Kode "12ab56" dan "12345" lewat API; di halaman kode diketik "12ab34" | Ditolak tanpa memakai jatah percobaan. Layar hanya menerima angka. Kirim ulang belum bisa | API: keduanya HTTP 400 "Kode harus 6 digit angka.", `percobaan_gagal` tetap 0. Layar: isian menjadi "1234"; tertulis "Resend in 0:36" (di screenshot 0:35, diambil sedetik kemudian) dan tombol "Resend Code" belum ada | Diterima | DUPL-01_17.png |
+| 19 | Lanjutan butir 18: masa berlaku kode dilewati (kolom `kedaluwarsa_pada` dimundurkan), lalu kode yang benar dimasukkan | Ditolak karena kedaluwarsa | Kotak merah "Kode sudah kedaluwarsa. Minta kode baru." dan teks "Code expired. Request a new code below.". Tidak masuk Home. API: HTTP 410 dengan pesan yang sama | Diterima | DUPL-01_19.png |
+| 20 | API: minta kode baru, lalu masukkan 5 kode salah, lalu kode yang benar | Setelah 5 kali salah, kode itu tidak bisa dipakai lagi | Salah ke-1 sampai ke-4: HTTP 400 "Kode salah. Sisa 4 percobaan." sampai "Sisa 1 percobaan.". Ke-5: HTTP 429 "Kode salah 5 kali. Minta kode baru.". Kode benar sesudahnya: HTTP 429 yang sama | Diterima | – (uji API) |
+| 21 | API: kirim ulang sampai lebih dari 5 kode dalam 1 jam (jeda 60 detik dilewati dengan memundurkan `dibuat_pada`), lalu 1 jam dilewati | Kode ke-6 dalam 1 jam ditolak; setelah 1 jam boleh lagi | Kode ke-4 dan ke-5: HTTP 200. Ke-6: HTTP 429 "Sudah 5 kode dikirim dalam 1 jam terakhir. Coba lagi dalam 55 menit.", dengan 5 kode tercatat dalam 1 jam. Setelah 1 jam: HTTP 200, total 6 email | Diterima | – (uji API) |
+| 22 | API: verifikasi dengan kode terbaru, lalu verifikasi lagi, kirim ulang, dan register lagi dengan email yang sama | Kode benar diterima; sesudahnya ketiganya ditolak | Kode benar: HTTP 200 dengan token. Verifikasi lagi dan kirim ulang: HTTP 409 "Email sudah terverifikasi. Silakan login.". Register: HTTP 409 "Email sudah terdaftar." | Diterima | – (uji API) |
+| 23 | API: register `tes-otp-2` ("Tes Otp Dua" / "Password123"), lalu langsung register lagi ("Tes Otp Baru" / "Password#456") sebelum verifikasi | Pendaftaran ulang diterima, nama dan password diganti. Kode lama tetap dipakai (masih dalam jeda 60 detik) | Keduanya HTTP 201; yang kedua "Akun dibuat. Masukkan kode verifikasi yang sudah dikirim sebelumnya ke email kamu.". Email tetap 1, nama menjadi "Tes Otp Baru". Login dengan "Password#456": HTTP 403 `EMAIL_BELUM_VERIFIKASI`; dengan "Password123": HTTP 401 | Diterima | – (uji API) |
+| 25 | API register dengan password "password123", "PASSWORD!!", "abc", "!!!!", dan "Pass 1234" | Ditolak; pesan hanya menyebut syarat yang belum terpenuhi | HTTP 400 berturut-turut: "Password harus mengandung huruf besar." / "Password harus mengandung huruf kecil dan angka." / "Password harus minimal 8 karakter, serta mengandung huruf besar dan angka." / "Password harus minimal 8 karakter, serta mengandung huruf kecil, huruf besar, dan angka." / "Password tidak boleh mengandung spasi." | Diterima | – (uji API) |
+| 26 | API register dengan password 64 karakter (`tes-pw-2`) dan 65 karakter | 64 karakter diterima, 65 ditolak | 64: HTTP 201. 65: HTTP 400 "Password maksimal 64 karakter." | Diterima | – (uji API) |
+| 27 | Layar Register: nama "Tes Password", email `tes-pw-3@example.com`, password dan ulangi password "password#123", tap Sign Up; lalu keduanya diganti "Password#123" | Ditolak di layar sebelum dikirim ke server; setelah diperbaiki lanjut ke halaman kode | Pesan merah di bawah Password: "Password harus mengandung huruf besar.", dan tidak ada request register. Setelah diganti "Password#123": halaman "Verify Your Email" untuk `tes-pw-3@example.com` | Diterima | DUPL-01_27.png, DUPL-01_27b.png |
+| 28 | API login `tes-lock-1` dengan password salah "Salah12345" 4 kali | Ditolak; peringatan sisa percobaan mulai percobaan ke-3 | HTTP 401: dua kali "Email atau password salah.", lalu "Email atau password salah. Sisa 2 percobaan sebelum login dikunci 15 menit." dan "… Sisa 1 percobaan …" | Diterima | – (uji API) |
+| 29 | Lanjutan butir 28: password salah ke-5 | Login dikunci 15 menit | HTTP 429 `LOGIN_DIKUNCI` "Email atau password salah 5 kali. Login dikunci selama 15 menit.", `tungguDetik` 900 | Diterima | – (uji API) |
+| 30 | Saat terkunci: login dengan password benar lewat API dan lewat layar Login | Tetap ditolak | API: HTTP 429 "Terlalu banyak percobaan login yang gagal. Coba lagi dalam 15 menit.". Layar: dialog "Login Dikunci / Terlalu banyak percobaan login yang gagal. Coba lagi dalam 15 menit.", tetap di Login | Diterima | DUPL-01_30.png |
+| 33 | API login 6 kali dengan email yang tidak terdaftar (`tes-lock-x@example.com`) | Diperlakukan sama seperti email terdaftar, supaya tidak ketahuan email mana yang terdaftar | Pesan ke-1 sampai ke-4 sama persis dengan no. 28, ke-5 sama dengan no. 29, dan ke-6 sama dengan no. 30 | Diterima | – (uji API) |
 
 ### DUPL-02 Rekomendasi Menu oleh Chat AI
 
@@ -492,6 +541,9 @@ Perbedaannya berasal dari fitur dan perbaikan yang digabung 23–25 Des (PR #5�
 | DUPL-07 no. 20–28 (baru) | – | 9 butir target kalori otomatis, semuanya Diterima | Fitur target otomatis (commit `98a957a`) |
 | DUPL-05 no. 10 dan 11 | Masing-masing Ditolak di salah satu dari dua percobaan | Lolos pada satu kali uji | Bug no. 11 dan 13 belum diperbaiki, jadi kegagalannya masih bisa muncul |
 | DUPL-05 no. 1 dan DUPL-07 no. 12 | Menu AI 25 Des | Menu AI lain (mis. "Dada Ayam Panggang dengan Kentang Rebus dan Brokoli" 600 kkal) | Jawaban AI selalu berbeda; perilakunya sama |
+| DUPL-01 no. 2 dan 3 | Sign Up pindah ke Login dengan kotak hijau; email terisi di Login | Sign Up pindah ke halaman kode OTP; email terisi di Login setelah "Back to Log In" | Verifikasi email dengan OTP (commit `c4aff35`) |
+| DUPL-01 no. 10 | "Password minimal 8 karakter, harus mengandung huruf besar, huruf kecil, dan angka." | "Password harus mengandung huruf besar." | Aturan dan pesan password diubah (bug no. 14) |
+| DUPL-01 no. 12–33 (baru) | – | 22 butir OTP, aturan password, dan batas login gagal, semuanya Diterima | Commit `c4aff35` |
 
 ---
 
@@ -512,6 +564,7 @@ Perbedaannya berasal dari fitur dan perbaikan yang digabung 23–25 Des (PR #5�
 | 11 | Chat AI (DUPL-05) | Model AI utama `meta/muse-ember-1.1:free` tidak bisa dipakai lagi: OpenRouter membalas `404: This model is unavailable for free. The paid version is available now`. Akibatnya semua permintaan dijawab model cadangan `nvidia/nemotron-3.5-super-vl:free`, yang lebih lambat (20–57 detik per jawaban saat diagnosis) dan kadang tidak mengisi kartu menu. Dengan prompt umum yang sama, kartu terisi 6 dari 6 di putaran pertama dan 3 dari 6 di putaran kedua; pada jawaban tanpa kartu, nama menu dan nilai gizinya ditulis di teks. Ditemukan 23 Des lewat diagnosis | Versi gratis model utama dihentikan oleh penyedianya. Tidak ada perubahan kode yang menyebabkannya | Belum diperbaiki. Perlu keputusan tim: mengganti model gratis lain lewat `OPENROUTER_MODEL`, memakai versi berbayar, atau mengisi kredit OpenRouter | **Belum diperbaiki**, menunggu keputusan |
 | 12 | Chat AI (DUPL-05) | Setelah balasan AI yang panjang (misalnya resep), daftar chat tidak bergulir sampai pesan terakhir. Ditemukan 23 Des dengan skrip pengecekan di web (390×844): setelah balasan resep masuk, posisi gulir tetap paling atas (`scrollTop` 0) dengan sisa 305 px di bawah, dan tetap begitu setelah 4 detik | Belum diselidiki. Kemungkinan `scrollToEnd()` di FlatList dipanggil sebelum tinggi pesan baru terukur [PERLU DICEK] | Belum diperbaiki | **Belum diperbaiki**. Baru teramati di web; di HP belum dicek |
 | 13 | Chat AI (DUPL-05, DUPL-07) | Jawaban AI kadang ditolak server dengan "Jawaban AI terpotong karena melebihi max_tokens", sehingga pengguna melihat "Terjadi kesalahan pada sistem, coba lagi nanti.". Ditemukan pada uji ulang 25 Des percobaan 1, terjadi 2 kali: pada balasan resep (DUPL-05 no. 10) dan pada permintaan menu pertama akun `tes-dupl-5` (DUPL-07 no. 12). Tidak terjadi pada percobaan 2 | `max_tokens: 4000` di `server/services/openrouter.ts`. Komentar di kode yang sama menyebut token berpikir model ikut dihitung di `max_tokens`. Pada diagnosis 23 Des, satu jawaban model cadangan memakai 791–3.627 token keluaran, sehingga jawaban yang lebih panjang (misalnya resep) bisa melewati batas 4.000 | Belum diperbaiki. Sesuai aturan pengujian, perbaikan menunggu persetujuan pemilik proyek | **Belum diperbaiki**, menunggu keputusan |
+| 14 | Registrasi (DUPL-01) | Password "Password#123" ditolak dengan pesan "Password minimal 8 karakter, harus mengandung huruf besar, huruf kecil, dan angka.", padahal ketiga syarat itu terpenuhi, sehingga pengguna tidak tahu bahwa tanda # penyebabnya. Dilaporkan pemilik proyek 1 Jan 2027 | Dari membaca kode: pola password `[a-zA-Z\d@$!%*?&]{8,}` (di client dan server) hanya membolehkan simbol @ $ ! % * ? &, tetapi pesan errornya tidak menyebut batasan simbol | Sesuai pilihan pemilik proyek, simbol apa pun boleh dipakai (tanpa spasi, 8–64 karakter). Setiap syarat diperiksa sendiri, dan pesan hanya menyebut syarat yang belum terpenuhi. Aturan yang sama ada di `server/utils/password.ts` dan `client/utils/validation.ts` (commit `c4aff35`) | Sudah diperbaiki (DUPL-01 no. 24–27) |
 
 ### 5.1 Kegagalan tes yang ternyata bukan bug aplikasi
 
@@ -548,7 +601,7 @@ Dicatat supaya riwayat pengujiannya jujur. Semuanya diulang setelah skrip atau l
 | Integrasi: DUPL-05 Rekomendasi AI & Resep | Balasan resep dari tombol Recipe (DUPL-05 no. 10). Uji ulang 25 Des percobaan 1 gagal karena jawaban AI terpotong (bug no. 13), percobaan 2 lolos. Bug yang sama membuat DUPL-07 no. 12 tidak bisa dijalankan pada percobaan 1. Uji 1 Jan 2027: lolos | Ditolak (tidak selalu terjadi). Bug no. 13 belum diperbaiki, menunggu keputusan |
 | Integrasi: DUPL-05 Rekomendasi AI & Resep | Kartu menu untuk "Buatkan dinner" (DUPL-05 no. 11). Uji ulang 25 Des percobaan 2 dan satu uji 23 Des hanya dijawab teks tanpa kartu (bug no. 11); percobaan 1 lolos. Uji 1 Jan 2027: lolos | Ditolak (tidak selalu terjadi). Bug no. 11 menunggu keputusan pemilihan model AI |
 
-Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. DUPL-07 no. 19, yang sebelumnya tercatat di sini, lolos sejak 1 Jan 2027 setelah bug no. 8 diperbaiki. Pengujian unit (15 jalur white box dan 38 kasus uji kelas) semuanya lolos, juga saat diulang 25 Des.
+Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. Butir baru DUPL-01 no. 12–33 (OTP, aturan password, batas login gagal) semuanya lolos pada uji pertamanya, 1 Jan 2027. DUPL-07 no. 19, yang sebelumnya tercatat di sini, lolos sejak 1 Jan 2027 setelah bug no. 8 diperbaiki. Pengujian unit (15 jalur white box dan 38 kasus uji kelas) semuanya lolos, juga saat diulang 25 Des.
 
 ---
 
@@ -571,7 +624,12 @@ Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. DUPL-07 n
 | Logout | Tidak diuji |
 | Mengirim Feedback | Halaman Feedback belum tersambung ke server; hanya diuji bisa dibuka |
 | Ingredients: edit bahan, filter kategori, tanggal kedaluwarsa, validasi selain kategori | Hanya tambah dan hapus yang diuji |
-| Validasi format nama, email, dan password di form Register (UI) | Hanya validasi password di server yang teramati (DUPL-01 no. 10) |
+| Validasi format nama dan email di form Register (UI) | Validasi password di layar sudah diuji (DUPL-01 no. 27); nama dan email hanya divalidasi, tidak ada butir ujinya |
+| Pengiriman email OTP sungguhan oleh skrip uji, SMTP menolak login (misalnya App Password salah), dan email yang masuk folder Spam | Skrip uji menulis email ke folder (`EMAIL_FOLDER`). Jalur SMTP hanya dicek dengan server SMTP palsu lokal dan port SMTP tertutup. Pengiriman ke inbox sungguhan hanya dicoba pemilik proyek (lihat DUPL-01) |
+| Halaman kode OTP di HP: keyboard angka, menempel kode, dan isi otomatis kode | Hanya diuji di web |
+| Tebakan kode OTP yang dikirim bersamaan (paralel) | Kode server sudah mengambil jatah percobaan sebelum mencocokkan kode, tetapi belum diuji dengan request paralel |
+| `ai` (DUPL-05, DUPL-07 no. 12 dan 19) setelah OTP ditambahkan | Tidak dijalankan ulang karena memanggil AI sungguhan. Akun ujinya dibuat dengan `akunBaru` yang sama dengan fitur lain, yang lolos pada uji regresi 1 Jan sore |
+| Lupa password | Fiturnya belum ada (tombol "Forgot password?" masih menampilkan "Fitur lupa password belum tersedia") |
 | Chat: riwayat chat setelah halaman ditutup atau aplikasi dimuat ulang, dan tampilan pesan saat kuota AI habis (429) | Tombol Recipe sudah diuji (DUPL-05 no. 9–10). Timeout dan jawaban terpotong teramati (bug no. 10 dan 13), tetapi kuota habis hanya teramati di skrip diagnosis 23 Des, tidak lewat layar |
 | Halaman Notification yang berisi notifikasi, dan chip Health | Belum ada sumber data notifikasi. Yang diuji hanya tampilan kosong, chip All dan Meals, serta tombol kembali (DUPL-10 no. 1) |
 | Splash screen saat aplikasi dibuka (`AppSplash`, dari branch `splash-screen`) | Tidak ada butir uji. Skrip uji hanya menunggu sampai halaman tujuan muncul |
@@ -584,7 +642,7 @@ Selain butir di atas, tidak ada butir uji fungsional yang masih gagal. DUPL-07 n
 
 ## Lampiran
 
-**Screenshot butir uji.** Ada 105 file di [docs/screenshots/](screenshots/), dengan keterangannya di [screenshots/daftar-screenshot.md](screenshots/daftar-screenshot.md). Semuanya diambil pada uji ulang 25 Des 10:18–10:36 pada kode `cffa5df`, menggantikan screenshot 21 Des. Pengecualian: enam screenshot DUPL-11 diambil ulang 25 Des 20.08–20.09 pada kode `7f5df1a`, setelah Gender ditambahkan. DUPL-07_19 diganti dan DUPL-07_23, DUPL-07_24, DUPL-07_24b ditambahkan dari uji 1 Jan 2027 (kode `98a957a`).
+**Screenshot butir uji.** Ada 114 file di [docs/screenshots/](screenshots/), dengan keterangannya di [screenshots/daftar-screenshot.md](screenshots/daftar-screenshot.md). Semuanya diambil pada uji ulang 25 Des 10:18–10:36 pada kode `cffa5df`, menggantikan screenshot 21 Des. Pengecualian: enam screenshot DUPL-11 diambil ulang 25 Des 20.08–20.09 pada kode `7f5df1a`, setelah Gender ditambahkan. DUPL-07_19 diganti dan DUPL-07_23, DUPL-07_24, DUPL-07_24b ditambahkan dari uji 1 Jan 2027 (kode `98a957a`). Dari uji 1 Jan 2027 sore 16.47–16.49 (kode `c4aff35`), DUPL-01_02 dan _03 diganti karena alurnya berubah, dan 9 screenshot DUPL-01 baru (no. 12, 13, 14, 17, 18, 19, 27, 27b, 30) ditambahkan. Tujuh screenshot DUPL-01 lainnya juga diambil ulang saat itu, tetapi hasilnya sama persis (byte per byte) dengan screenshot 25 Des.
 
 **Dokumen pengujian unit:**
 - [whitebox.md](whitebox.md): white box `validasiLog()`, berisi flowgraph, V(G) = 15, dan 15 jalur independen.

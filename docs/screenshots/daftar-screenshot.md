@@ -9,6 +9,7 @@ Semua screenshot diambil pada 25 Desember 2026 pukul 10.18–10.36 WIB, dengan c
 - Screenshot ini menggantikan screenshot uji ulang 21 Des (06.48–06.57, kode `00bc9e3`).
 - Pengecualian: enam screenshot DUPL-11 (`_01`, `_02`, `_03`, `_04`, `_05`, `_09`) diambil ulang 25 Des pukul 20.08–20.09 WIB pada kode `main` `7f5df1a`, setelah Gender ditambahkan (PR #9).
 - Pengecualian lain: `DUPL-07_19`, `DUPL-07_23`, `DUPL-07_24`, dan `DUPL-07_24b` diambil 1 Januari 2027 pukul 14.54–15.00 WIB, pada kode yang kemudian di-commit sebagai `98a957a` (target kalori otomatis).
+- Pengecualian lain: `DUPL-01_02`, `DUPL-01_03`, dan sembilan screenshot DUPL-01 baru (`_12` sampai `_30`) diambil 1 Januari 2027 pukul 16.47–16.49 WIB pada kode `c4aff35` (OTP verifikasi email, aturan password, batas login gagal). Tujuh screenshot DUPL-01 lainnya juga diambil ulang saat itu, dan hasilnya sama persis dengan screenshot 25 Des.
 
 Detail butir uji ada di [../log-uji.md](../log-uji.md).
 
@@ -19,14 +20,23 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | Nama File | Butir Uji | Keterangan |
 |---|---|---|
 | DUPL-01_01.png | DUPL-01 no. 1 | Aplikasi dibuka tanpa sesi login: halaman Login "Welcome back" tampil |
-| DUPL-01_02.png | DUPL-01 no. 2 | Setelah Sign Up berhasil: kembali ke Login dengan kotak hijau "Registrasi berhasil! Silakan masuk dengan akun baru Anda." |
-| DUPL-01_03.png | DUPL-01 no. 3 | Kolom email di Login sudah terisi `tes-login-1@example.com` (kolom sedang difokuskan) |
+| DUPL-01_02.png | DUPL-01 no. 2 | Setelah Sign Up berhasil: halaman "Verify Your Email" untuk `tes-login-1@example.com`, enam kotak kode kosong, "Code expires in 9:58", "Resend in 0:58" |
+| DUPL-01_03.png | DUPL-01 no. 3 | Setelah "Back to Log In" di halaman kode: kolom email di Login sudah terisi `tes-login-1@example.com` (kolom sedang difokuskan) |
 | DUPL-01_04.png | DUPL-01 no. 4 | Login berhasil: Home dengan sapaan nama "Tes Login" |
 | DUPL-01_05.png | DUPL-01 no. 5 | Setelah halaman dimuat ulang: Home tetap tampil tanpa login ulang |
 | DUPL-01_06.png | DUPL-01 no. 6 | Log In dengan isian kosong: "Peringatan / Email dan password tidak boleh kosong" **(dialog digambar ulang)** |
 | DUPL-01_07.png | DUPL-01 no. 7 | Sign Up saat server mati: "Error / Gagal terhubung ke server. Pastikan backend aktif.", form Register dan isiannya tetap **(dialog digambar ulang)** |
 | DUPL-01_08.png | DUPL-01 no. 8 | Register dengan email yang sudah terdaftar: "Gagal Registrasi / Email sudah terdaftar." **(dialog digambar ulang)** |
 | DUPL-01_09.png | DUPL-01 no. 9 | Login dengan password salah: "Gagal Login / Email atau password salah.", tetap di Login **(dialog digambar ulang)** |
+| DUPL-01_12.png | DUPL-01 no. 12 | Login dengan password benar sebelum verifikasi: halaman kode dengan kotak hijau "Email belum diverifikasi. Masukkan kode yang dikirim ke email kamu." |
+| DUPL-01_13.png | DUPL-01 no. 13 | Kode salah: kotak merah "Kode salah. Sisa 4 percobaan.", keenam kotak kode bergaris merah dan kosong |
+| DUPL-01_14.png | DUPL-01 no. 14 | Kode benar: langsung masuk Home "Hello, Tes Login!" |
+| DUPL-01_17.png | DUPL-01 no. 17 | Diketik "12ab34": kotak kode berisi 1 2 3 4 saja; "Resend in 0:35" |
+| DUPL-01_18.png | DUPL-01 no. 18 | Setelah Resend Code: kotak hijau "Kode baru sudah dikirim ke email kamu.", "Code expires in 10:00", "Resend in 1:00" |
+| DUPL-01_19.png | DUPL-01 no. 19 | Kode kedaluwarsa: "Code expired. Request a new code below." dan kotak merah "Kode sudah kedaluwarsa. Minta kode baru." |
+| DUPL-01_27.png | DUPL-01 no. 27 | Register dengan password "password#123": pesan merah "Password harus mengandung huruf besar." di bawah kolom Password |
+| DUPL-01_27b.png | DUPL-01 no. 27 | Setelah password diganti "Password#123": halaman "Verify Your Email" untuk `tes-pw-3@example.com` |
+| DUPL-01_30.png | DUPL-01 no. 30 | Login dengan password benar saat terkunci: "Login Dikunci / Terlalu banyak percobaan login yang gagal. Coba lagi dalam 15 menit." **(dialog digambar ulang)** |
 | DUPL-03_01.png | DUPL-03 no. 1 | Meals akun baru: "No meals logged for this day yet." |
 | DUPL-03_02.png | DUPL-03 no. 2 | Setelah Add to Lunch: kartu sukses "Your food is added to daily meals" (Cancel / OK). Di belakangnya "Tes Bubur" 200 kkal × 2 porsi tersimpan sebagai item 400 Kcal di LUNCH |
 | DUPL-03_02b.png | DUPL-03 no. 2 | Setelah OK di kartu sukses: kartu tertutup, item Tes Bubur 400 Kcal tetap di LUNCH (KCAL LEFT 1.600) |
