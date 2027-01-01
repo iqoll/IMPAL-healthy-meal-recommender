@@ -53,9 +53,13 @@ module.exports = async (h) => {
     (b13.match(/Kode salah[^.]*\.[^.]*\./) || [''])[0]);
   await s.shot('DUPL-01_13');
 
+  // Akun baru melewati onboarding dulu (isinya diuji di spesifikasi onboarding)
   await L('Verification code').fill(otp.kode);
+  await T('Start Now').waitFor({ timeout: 90000 }); await wait(500); await T('Start Now').click();
+  for (let i = 0; i < 3; i++) { await T('Skip').click(); await wait(800); }
+  await T('Next').click();
   await p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await wait(1500);
-  h.ok('DUPL-01_14', 'kode benar -> email terverifikasi, langsung masuk Home',
+  h.ok('DUPL-01_14', 'kode benar -> email terverifikasi, onboarding, lalu masuk Home',
     (await s.body()).includes('Tes Login') && terverifikasi() !== null, `url ${p.url()} | terverifikasi: ${terverifikasi()}`);
   await s.shot('DUPL-01_14');
   await s.b.close();

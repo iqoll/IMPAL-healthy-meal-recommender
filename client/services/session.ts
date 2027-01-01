@@ -15,6 +15,7 @@ export interface SessionUser {
 interface Session {
   token: string;
   user: SessionUser;
+  needsOnboarding?: boolean; // true = akun baru yang belum melewati onboarding (app/onboarding.tsx)
 }
 
 interface SessionState {
@@ -71,7 +72,12 @@ async function save(session: Session | null) {
   }
 }
 
-export const setSession = (token: string, user: SessionUser) => save({ token, user });
+export const setSession = (token: string, user: SessionUser, needsOnboarding = false) =>
+  save({ token, user, needsOnboarding });
+
+// Onboarding selesai: app/_layout.tsx otomatis memindahkan ke Home
+export const finishOnboarding = () =>
+  state.session ? save({ ...state.session, needsOnboarding: false }) : Promise.resolve();
 
 // Mis. setelah nama/email diubah di Personal Details
 export const updateSessionUser = (user: SessionUser) =>

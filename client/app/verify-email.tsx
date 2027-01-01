@@ -1,7 +1,7 @@
 // app/verify-email.tsx
 // Halaman kode OTP setelah registrasi, atau saat login dengan akun yang emailnya belum diverifikasi.
 // Kode 6 digit dikirim ke email, berlaku 10 menit, dan bisa dikirim ulang setelah 60 detik.
-// Kode benar -> sesi disimpan -> app/_layout.tsx otomatis memindahkan ke Home.
+// Kode benar -> sesi disimpan -> app/_layout.tsx otomatis memindahkan ke onboarding (akun baru).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -80,7 +80,7 @@ export default function VerifyEmailScreen() {
       try {
         const r = await kirim('/api/auth/otp/verify', { email, kode: isi });
         if (r.ok) {
-          await setSession(r.json.token, r.json.user);
+          await setSession(r.json.token, r.json.user, true); // akun baru: isi onboarding dulu
           return;
         }
         if (r.status === 409) {

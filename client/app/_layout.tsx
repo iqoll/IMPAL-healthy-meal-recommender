@@ -42,6 +42,7 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, []);
 
+  const needsOnboarding = !!session?.needsOnboarding;
   const ready = fontsLoaded && sessionLoaded && minTimeDone;
 
   // Splash bawaan ditutup begitu splash MASEH sudah tergambar di layar
@@ -57,12 +58,16 @@ export default function RootLayout() {
           Login & register sengaja langsung di app/ (bukan grup), supaya saat belum login
           alamat "/" otomatis diarahkan ke halaman yang ada, yaitu /login. */}
       <Stack>
-        <Stack.Protected guard={!!session}>
+        <Stack.Protected guard={!!session && !needsOnboarding}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           {/* Profile di luar (tabs) agar tidak muncul di bottom nav; tetap bisa dibuka lewat router.push('/profile') */}
           <Stack.Screen name="profile" options={{ headerShown: false }} />
           <Stack.Screen name="feedback" options={{ headerShown: false }} />
           <Stack.Screen name="notification" options={{ headerShown: false }} />
+        </Stack.Protected>
+        {/* Tampil sekali untuk akun baru, setelah kode OTP benar */}
+        <Stack.Protected guard={needsOnboarding}>
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
