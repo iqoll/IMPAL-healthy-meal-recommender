@@ -14,8 +14,10 @@ Nyalakan dulu tiga hal ini:
 | Yang dijalankan | Perintah | Alamat default |
 |---|---|---|
 | MySQL/MariaDB | XAMPP Control Panel → Start MySQL | port di `server/.env` |
-| Server API | `cd server && npm run dev` | http://localhost:5000 |
+| Server API | `cd server && npm run dev`, dengan `EMAIL_FOLDER` (lihat di bawah) | http://localhost:5000 |
 | Aplikasi web | `cd client && npx expo start --web` | http://localhost:8081 |
+
+**Email OTP.** Fitur `auth` dan `otp` membaca kode OTP dari email. Karena itu server harus menulis email ke folder, bukan mengirimnya: isi `EMAIL_FOLDER` di `server/.env` (misalnya `EMAIL_FOLDER=../client/e2e/hasil/email`, dihitung dari folder `server/`), atau nyalakan server dengan `EMAIL_FOLDER=... npm run dev`. Skrip uji otomatis membaca folder yang sama dari `server/.env`. Kalau diatur lewat variabel lingkungan, atur juga saat menjalankan skrip uji. Fitur lain tidak butuh ini, karena akun ujinya langsung ditandai terverifikasi di database.
 
 Lalu, dari folder `client/`:
 
@@ -30,7 +32,8 @@ npm run e2e -- meals --docs    # screenshot langsung menimpa docs/screenshots
 
 | Fitur | Butir DUPL | Isi |
 |---|---|---|
-| `auth` | DUPL-01 | Registrasi & login |
+| `auth` | DUPL-01 | Registrasi, kode OTP di layar, login (butuh `EMAIL_FOLDER`) |
+| `otp` | DUPL-01 no. 15–33 | Kirim ulang & kedaluwarsa kode OTP, batas salah, aturan password, batas login gagal (butuh `EMAIL_FOLDER`) |
 | `navigasi` | DUPL-10 | Lonceng (Notification), profil, Feedback, tab |
 | `profil` | DUPL-11 | Personal Details: Age, Gender, Diet Goal, Activity Level (validasi, simpan, muat ulang, kosongkan) |
 | `meals` | DUPL-03, 04, 06 | Catat, edit, hapus makanan; riwayat per tanggal & Calendar |
@@ -53,11 +56,11 @@ npm run e2e -- meals --docs    # screenshot langsung menimpa docs/screenshots
 
   ```
   # terminal server
-  PORT=5055 DB_PORT=3307 npx tsx index.ts
+  PORT=5055 DB_PORT=3307 EMAIL_FOLDER=../client/e2e/hasil/email npx tsx index.ts
   # terminal client
   EXPO_PUBLIC_API_URL=http://localhost:5055 npx expo start --web --port 8099
   # terminal uji
-  E2E_APP=http://localhost:8099 E2E_API=http://localhost:5055 DB_PORT=3307 npm run e2e -- meals
+  E2E_APP=http://localhost:8099 E2E_API=http://localhost:5055 DB_PORT=3307 EMAIL_FOLDER=../client/e2e/hasil/email npm run e2e -- meals
   ```
 
   (Contoh di atas memakai sintaks Git Bash. Di PowerShell: `$env:DB_PORT=3307; npm run e2e -- meals`.)
@@ -72,6 +75,7 @@ npm run e2e -- meals --docs    # screenshot langsung menimpa docs/screenshots
 | `DB_PORT`, `DB_HOST`, … | dari `server/.env` | Menimpa koneksi database untuk pemeriksaan data |
 | `CHROME_PATH` | Chrome terpasang | Lokasi `chrome.exe` kalau tidak ditemukan otomatis |
 | `E2E_SIMPAN_AKUN=1` | — | Akun sementara tidak dihapus (untuk melihat datanya) |
+| `EMAIL_FOLDER` | dari `server/.env` | Folder email OTP yang ditulis server (harus sama dengan server) |
 
 ## Setelah memperbaiki UI
 

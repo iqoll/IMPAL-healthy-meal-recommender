@@ -4,13 +4,10 @@ import {
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
-  View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts } from '@/styles/global';
-import { Text } from '@/shared/AppText';
+import { colors } from '@/styles/global';
 import { showError, showMessage } from '@/utils/confirm';
 import LoginHeader from '@/components/LoginHeader';
 import LoginForm from '@/components/LoginForm';
@@ -21,9 +18,8 @@ import { getApiBaseUrl } from '@/services/api';
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  // Dari halaman Register setelah berhasil daftar: email terisi & pesan sukses tampil
-  const params = useLocalSearchParams<{ email?: string; registered?: string }>();
-  const justRegistered = params.registered === '1';
+  // Dari halaman kode OTP (Back to Log In): email sudah terisi
+  const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(params.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -51,6 +47,20 @@ export default function LoginScreen() {
         // Simpan token agar request lain tahu siapa penggunanya.
         // Setelah sesi tersimpan, app/_layout.tsx otomatis memindahkan ke halaman utama.
         await setSession(result.token, result.user);
+      } else if (response.status === 403 && result.code === 'EMAIL_BELUM_VERIFIKASI') {
+        // Password benar tetapi email belum diverifikasi: masukkan kode OTP dulu
+        router.replace({
+          pathname: '/verify-email',
+          params: {
+            email: result.email,
+            berlaku: String(result.berlakuDetik ?? 0),
+            kirimUlang: String(result.kirimUlangDetik ?? 0),
+            pesan: result.message,
+          },
+        });
+      } else if (response.status === 429) {
+        // Terlalu banyak login gagal: dikunci sementara oleh server
+        showError('Login Dikunci', result.message || 'Terlalu banyak percobaan login. Coba lagi nanti.');
       } else {
         // Jika password salah atau email tidak ditemukan
         showError('Gagal Login', result.message || 'Email atau password salah');
@@ -74,16 +84,7 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Dibungkus satu View agar jarak antar bagian (space-between) tidak berubah */}
-        <View>
-          <LoginHeader />
-          {justRegistered && (
-            <View style={styles.successBox}>
-              <Ionicons name="checkmark-circle" size={20} color="#15803D" />
-              <Text style={styles.successText}>Registrasi berhasil! Silakan masuk dengan akun baru Anda.</Text>
-            </View>
-          )}
-        </View>
+        <LoginHeader />
 
         <LoginForm
           email={email}
@@ -114,21 +115,5 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 24,
     justifyContent: 'space-between',
-  },
-  successBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#F0FDF4',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginTop: 16,
-  },
-  successText: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    color: '#15803D',
   },
 });

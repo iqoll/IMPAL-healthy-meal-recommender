@@ -21,6 +21,7 @@ import weightRouter from './routes/weight';
 import hydrationRouter from './routes/hydration';
 import preferencesRouter from './routes/preferences';
 import { cekMigrasi } from './database/cekMigrasi';
+import { modeEmail } from './services/email';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -88,6 +89,14 @@ app.listen(PORT, () => {
   cekMigrasi();
   if (!process.env.OPENROUTER_API_KEY?.trim()) {
     console.warn('⚠️   OPENROUTER_API_KEY belum diisi di server/.env, fitur chat AI belum aktif.');
+  }
+  const email = modeEmail();
+  if (email === 'terminal') {
+    console.warn('⚠️   SMTP_HOST belum diisi di server/.env: kode OTP ditampilkan di terminal ini, tidak dikirim ke email.');
+  } else if (email === 'folder') {
+    console.log(`📁  EMAIL_FOLDER aktif: email OTP ditulis ke ${process.env.EMAIL_FOLDER}`);
+  } else if (email === 'mati') {
+    console.warn('⚠️   SMTP_HOST belum diisi: email OTP tidak bisa dikirim, pengguna baru tidak bisa verifikasi.');
   }
 });
 

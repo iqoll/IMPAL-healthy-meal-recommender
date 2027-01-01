@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS `pengguna` (
   `email` varchar(150) NOT NULL,
   `no_hp` varchar(20) DEFAULT NULL,
   `password_hash` varchar(255) NOT NULL,
+  `email_terverifikasi_pada` timestamp NULL DEFAULT NULL,
   `dibuat_pada` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id_pengguna`),
   UNIQUE KEY `email` (`email`)
@@ -139,11 +140,31 @@ CREATE TABLE IF NOT EXISTS `feedback` (
   KEY `fk_feedback_pengguna` (`id_pengguna`),
   CONSTRAINT `fk_feedback_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `kode_otp` (
+  `id_kode` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) NOT NULL,
+  `tujuan` varchar(30) NOT NULL DEFAULT 'verifikasi_email',
+  `kode_hash` char(64) NOT NULL,
+  `dibuat_pada` timestamp NOT NULL DEFAULT current_timestamp(),
+  `kedaluwarsa_pada` timestamp NULL DEFAULT NULL,
+  `percobaan_gagal` tinyint(4) NOT NULL DEFAULT 0,
+  `dipakai_pada` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id_kode`),
+  KEY `idx_kode_otp_pengguna` (`id_pengguna`, `tujuan`, `dibuat_pada`),
+  CONSTRAINT `fk_kode_otp_pengguna` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `login_gagal` (
+  `email` varchar(150) NOT NULL,
+  `jumlah_gagal` int(11) NOT NULL DEFAULT 0,
+  `gagal_pertama_pada` timestamp NULL DEFAULT NULL,
+  `terkunci_sampai` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =============================================================
--- Akun demo untuk pengujian tim (password: password123)
+-- Akun demo untuk pengujian tim (password: password123), sudah terverifikasi (tanpa OTP)
 -- =============================================================
-INSERT IGNORE INTO pengguna (nama, email, password_hash) VALUES
-  ('Haiqal Demo', 'demo@example.com', '$2b$10$dZe9IbGfCsdpJRkb8i4JZuk63qOmnLKg36t/demDcCajVHaGJ4yUa');
+INSERT IGNORE INTO pengguna (nama, email, password_hash, email_terverifikasi_pada) VALUES
+  ('Haiqal Demo', 'demo@example.com', '$2b$10$dZe9IbGfCsdpJRkb8i4JZuk63qOmnLKg36t/demDcCajVHaGJ4yUa', CURRENT_TIMESTAMP);
 
 SELECT 'Setup database maseh_db selesai.' AS status;

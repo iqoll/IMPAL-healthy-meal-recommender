@@ -74,8 +74,16 @@ export default function RegisterScreen() {
       const result = await response.json();
 
       if (response.ok) {
-        // Langsung pindah ke Login; email sudah terisi & pesan sukses tampil di sana
-        router.replace({ pathname: '/login', params: { email: email.trim(), registered: '1' } });
+        // Akun dibuat, lalu email diverifikasi dengan kode OTP yang dikirim server
+        router.replace({
+          pathname: '/verify-email',
+          params: {
+            email: result.email,
+            berlaku: String(result.berlakuDetik ?? 0),
+            kirimUlang: String(result.kirimUlangDetik ?? 0),
+            pesan: result.emailTerkirim ? '' : result.message,
+          },
+        });
       } else {
         showError('Gagal Registrasi', result.message || 'Terjadi kesalahan saat pendaftaran');
       }

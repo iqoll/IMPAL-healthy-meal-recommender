@@ -67,6 +67,8 @@ export default function RootLayout() {
         <Stack.Protected guard={!session}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen name="register" options={{ headerShown: false }} />
+          {/* Kode OTP verifikasi email setelah registrasi */}
+          <Stack.Screen name="verify-email" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
     </>

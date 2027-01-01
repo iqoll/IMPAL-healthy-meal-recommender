@@ -1,5 +1,6 @@
 // Jalankan: node database/seed-demo.js
 // Script ini mengupdate password hash akun demo ke bcrypt yang valid
+// dan menandai emailnya terverifikasi, supaya akun demo bisa login tanpa OTP
 
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
@@ -19,9 +20,10 @@ async function seed() {
     console.log('Hash yang akan disimpan:', hash);
 
     await conn.query(
-      `INSERT INTO pengguna (nama, email, password_hash)
-       VALUES ('Haiqal Demo', 'demo@example.com', ?)
-       ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash)`,
+      `INSERT INTO pengguna (nama, email, password_hash, email_terverifikasi_pada)
+       VALUES ('Haiqal Demo', 'demo@example.com', ?, NOW())
+       ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash),
+         email_terverifikasi_pada = COALESCE(email_terverifikasi_pada, NOW())`,
       [hash]
     );
 

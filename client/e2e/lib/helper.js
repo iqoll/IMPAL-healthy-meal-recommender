@@ -5,6 +5,7 @@
 //   E2E_API    alamat server API          (default http://localhost:5000)
 //   E2E_SHOTS  folder screenshot          (default e2e/hasil/screenshots)
 //   CHROME_PATH  lokasi chrome.exe, kalau Chrome tidak ditemukan otomatis
+//   EMAIL_FOLDER folder email OTP dari server (default: EMAIL_FOLDER di server/.env)
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
@@ -13,6 +14,7 @@ const { execFileSync } = require('child_process');
 const APP = (process.env.E2E_APP || 'http://localhost:8081').replace(/\/+$/, '');
 const API = (process.env.E2E_API || 'http://localhost:5000').replace(/\/+$/, '');
 const HASIL = path.join(__dirname, '..', 'hasil');
+const SERVER = path.resolve(__dirname, '../../../server');
 const SHOTS = process.env.E2E_SHOTS ? path.resolve(process.env.E2E_SHOTS) : path.join(HASIL, 'screenshots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -33,6 +35,36 @@ async function api(method, p, body, token) {
   return { status: r.status, json };
 }
 
+// ---- Email OTP. Server yang dipakai skrip uji harus dijalankan dengan EMAIL_FOLDER,
+// supaya email ditulis sebagai file .json (tidak dikirim) dan kodenya bisa dibaca di sini.
+// Path relatif dihitung dari folder server (sama seperti server membacanya).
+function folderEmail() {
+  let f = process.env.EMAIL_FOLDER;
+  if (!f) {
+    try { f = require(path.join(SERVER, 'node_modules/dotenv')).parse(fs.readFileSync(path.join(SERVER, '.env'))).EMAIL_FOLDER; } catch {}
+  }
+  return f?.trim() ? path.resolve(SERVER, f.trim()) : null;
+}
+function daftarEmail(alamat) {
+  const folder = folderEmail();
+  if (!folder || !fs.existsSync(folder)) return [];
+  return fs.readdirSync(folder).filter((n) => n.endsWith('.json')).sort()
+    .map((n) => { try { return { file: path.join(folder, n), ...JSON.parse(fs.readFileSync(path.join(folder, n), 'utf8')) }; } catch { return null; } })
+    .filter((e) => e && e.ke === alamat);
+}
+const jumlahEmail = (alamat) => daftarEmail(alamat).length;
+// Kode 6 digit dari email terbaru; menunggu sampai ada lebih dari `setelah` email untuk alamat itu
+async function kodeOtp(alamat, { setelah = 0, tunggu = 10000 } = {}) {
+  if (!folderEmail()) throw new Error('EMAIL_FOLDER belum diatur: jalankan server dan skrip uji dengan EMAIL_FOLDER yang sama (lihat e2e/README.md)');
+  const t0 = Date.now();
+  for (;;) {
+    const d = daftarEmail(alamat);
+    if (d.length > setelah) return { kode: /\b(\d{6})\b/.exec(d[d.length - 1].teks)?.[1], email: d[d.length - 1], jumlah: d.length };
+    if (Date.now() - t0 > tunggu) throw new Error(`email OTP untuk ${alamat} tidak ditemukan di ${folderEmail()}`);
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
+
 // ---- Akun sementara. Hanya email tes-…@example.com yang boleh dihapus skrip uji
 // (akun demo juga memakai @example.com, jadi awalan tes- wajib).
 const EMAIL_UJI = /^tes-[\w.+-]+@example\.com$/;
@@ -40,18 +72,29 @@ const akunDibuat = new Set();
 function hapusAkun(email) {
   if (!EMAIL_UJI.test(email)) throw new Error('Menolak menghapus akun bukan uji: ' + email);
   db(`delete from pengguna where email='${email}'`);
+  db(`delete from login_gagal where email='${email}'`);
+  for (const e of daftarEmail(email)) fs.rmSync(e.file, { force: true });
+}
+// Menandai email akun uji sudah terverifikasi langsung di database (tanpa kode OTP),
+// untuk spesifikasi yang tidak menguji OTP
+function verifikasiLangsung(email) {
+  if (!EMAIL_UJI.test(email)) throw new Error('Menolak mengubah akun bukan uji: ' + email);
+  db(`update pengguna set email_terverifikasi_pada=now() where email='${email}'`);
 }
 // Dicatat supaya dihapus otomatis oleh runner setelah spesifikasi selesai
 function catatAkun(email) {
   hapusAkun(email);
   akunDibuat.add(email);
 }
-// Akun sementara: dihapus dulu kalau sisa dari percobaan sebelumnya, lalu dibuat baru lewat API
+// Akun sementara: dihapus dulu kalau sisa dari percobaan sebelumnya, lalu dibuat baru lewat API.
+// Emailnya langsung ditandai terverifikasi (OTP diuji di spesifikasi auth dan otp).
 async function akunBaru(email, nama) {
   catatAkun(email);
   const reg = await api('POST', '/api/auth/register', { nama, email, password: 'Password123' });
   if (reg.status !== 201) throw new Error('register gagal ' + JSON.stringify(reg));
+  verifikasiLangsung(email);
   const log = await api('POST', '/api/auth/login', { email, password: 'Password123' });
+  if (log.status !== 200) throw new Error('login gagal ' + JSON.stringify(log));
   return { token: log.json.token, user: log.json.user };
 }
 
@@ -178,4 +221,7 @@ async function selesai({ simpanAkun = false } = {}) {
   return hasil;
 }
 
-module.exports = { buka, api, db, akunBaru, catatAkun, ok, simpanJson, APP, API, SHOTS, hariIni, mulai, selesai };
+module.exports = {
+  buka, api, db, akunBaru, catatAkun, verifikasiLangsung, kodeOtp, jumlahEmail, folderEmail,
+  ok, simpanJson, APP, API, SHOTS, hariIni, mulai, selesai,
+};
