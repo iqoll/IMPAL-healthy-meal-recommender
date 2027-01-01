@@ -8,7 +8,9 @@
 //   DELETE /api/meals/log/:id              -> { status }
 //   PUT    /api/meals/goal                 -> body { calories, protein, carbs, fats }, balasan { status, goal }
 //
-// goal = target harian (tabel kebutuhan_nutrisi, sama dengan Calories Goal di Personal Details).
+// goal = target harian: disimpan pengguna (tabel kebutuhan_nutrisi, sama dengan Calories Goal di Personal
+// Details), jika tidak ada dihitung otomatis dari profil, jika profil belum lengkap 2000 kcal.
+// goal.source = 'manual' | 'auto' | 'default' (lihat Kebutuhan_Nutrisi.targetHarian). PUT /goal selalu manual.
 // Tabel: menu_makanan (nama & gizi per porsi) + log_kalender (tanggal, waktu makan, porsi).
 
 import { Router, Request, Response } from 'express';

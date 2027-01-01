@@ -46,13 +46,18 @@ interface FieldConfig {
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: 'none' | 'words';
   suffix?: string;
+  hint?: string; // Keterangan di bawah kolom saat mode edit
 }
 
 const FIELDS: FieldConfig[] = [
   { key: 'fullName', label: 'Full Name', icon: 'person-outline', display: (d) => d.fullName, autoCapitalize: 'words' },
   { key: 'email', label: 'Email Address', editLabel: 'Email', icon: 'mail-outline', display: (d) => d.email, keyboardType: 'email-address' },
   { key: 'phoneNumber', label: 'Phone Number', icon: 'call-outline', display: (d) => d.phoneLabel, keyboardType: 'phone-pad' },
-  { key: 'caloriesGoal', label: 'Calories Goal', icon: 'fast-food-outline', display: (d) => d.caloriesGoalLabel, keyboardType: 'number-pad', suffix: 'kcal' },
+  {
+    key: 'caloriesGoal', label: 'Calories Goal', icon: 'fast-food-outline', display: (d) => d.caloriesGoalLabel,
+    keyboardType: 'number-pad', suffix: 'kcal',
+    hint: 'Leave empty to calculate it from your weight, height, age & gender', // Target otomatis dari server
+  },
   { key: 'dietGoal', label: 'Diet Goal', icon: 'flag-outline', display: (d) => d.dietGoalLabel },
   { key: 'heightCm', label: 'Height', icon: 'barbell-outline', display: (d) => d.heightLabel, keyboardType: 'decimal-pad', suffix: 'cm' },
   { key: 'weightKg', label: 'Weight', icon: 'barbell-outline', display: (d) => d.weightLabel, keyboardType: 'decimal-pad', suffix: 'kg' },
@@ -249,6 +254,7 @@ export default function PersonalDetailsSheet({
         autoCapitalize={field.autoCapitalize}
         suffix={field.suffix}
         error={errors[key]}
+        hint={field.hint}
         editable={!isSaving}
       />
     );

@@ -13,7 +13,8 @@ const FITUR = {
   profil: { dupl: ['DUPL-11'], ket: 'Personal Details: Age, Gender, Diet Goal, Activity Level' },
   meals: { dupl: ['DUPL-03', 'DUPL-04', 'DUPL-06'], ket: 'Catat, edit, hapus makanan; riwayat & Calendar' },
   target: { dupl: ['DUPL-07', 'DUPL-08'], ket: 'Target kalori & nutrisi, target hidrasi' },
-  ai: { dupl: ['DUPL-05'], ket: 'Rekomendasi AI -> Daily Meals, + DUPL-07 no. 12 (memakai AI sungguhan)' },
+  otomatis: { dupl: ['DUPL-07'], ket: 'Target kalori otomatis dari profil (DUPL-07 no. 20-28)' },
+  ai: { dupl: ['DUPL-05'], ket: 'Rekomendasi AI -> Daily Meals, + DUPL-07 no. 12 dan 19 (memakai AI sungguhan)' },
   ingredients: { dupl: ['DUPL-09'], ket: 'Bahan makanan' },
   whitebox: { dupl: [], ket: '15 jalur independen validasiLog() lewat API' },
 };

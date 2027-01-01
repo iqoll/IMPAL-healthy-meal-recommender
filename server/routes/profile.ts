@@ -4,12 +4,17 @@
 //   PUT /api/profile  -> body = profile, balasan { status, profile, user }
 // Data diambil dari 3 tabel: pengguna (nama, email, no_hp), profil (tinggi, berat, usia,
 // jenis_kelamin, tujuan, level_aktivitas), dan kebutuhan_nutrisi (target kalori).
+//
+// caloriesGoal = target kalori yang diisi pengguna sendiri (null = belum diisi). Selama kosong,
+// aplikasi memakai target otomatis dari profil (caloriesGoalAuto, lihat Kebutuhan_Nutrisi.hitungOtomatis).
+// Mengosongkan Calories Goal berarti kembali ke target otomatis.
 
 import { Router, Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import pool from '../database/connection';
 import { ambilUserId, wajibLogin } from '../middleware/auth';
 import { Kebutuhan_Nutrisi } from '../models/Kebutuhan_Nutrisi';
+import { LevelAktivitas as ActivityLevel, levelAktivitasDariDb as aktivitasDariDb } from '../models/Profil';
 
 const router = Router();
 router.use(wajibLogin);
@@ -17,14 +22,14 @@ router.use(wajibLogin);
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/; // sama dengan routes/auth.ts
 const PHONE_REGEX = /^\+?[0-9 ()-]{8,18}$/;                           // sama dengan models/PersonalDetails.ts di client
 
-type ActivityLevel = 'low' | 'medium' | 'high';
 type Gender = 'male' | 'female';
 
 interface ProfileData {
   fullName: string;
   email: string;
   phoneNumber: string | null;
-  caloriesGoal: number | null; // kcal
+  caloriesGoal: number | null; // kcal, diisi pengguna sendiri
+  caloriesGoalAuto: number | null; // kcal, dihitung dari profil; null jika data profil belum lengkap
   weightKg: number | null;
   heightCm: number | null;
   age: number | null;                  // tahun
@@ -36,21 +41,13 @@ interface ProfileData {
 // Usia, jenis kelamin, tujuan diet, dan level aktivitas boleh tidak dikirim (undefined) oleh
 // klien versi lama; nilainya di database kemudian tidak diubah.
 type FieldBaru = 'age' | 'gender' | 'dietGoal' | 'activityLevel';
-type ProfileInput = Omit<ProfileData, FieldBaru> & Partial<Pick<ProfileData, FieldBaru>>;
+type ProfileInput = Omit<ProfileData, FieldBaru | 'caloriesGoalAuto'> & Partial<Pick<ProfileData, FieldBaru>>;
 
 const DIET_GOAL_MAX = 30; // panjang kolom profil.tujuan
 
 // Level aktivitas disimpan dalam bahasa Indonesia, sama dengan data demo (mis. 'Ringan')
 const AKTIVITAS_KE_DB: Record<ActivityLevel, string> = { low: 'Ringan', medium: 'Sedang', high: 'Berat' };
 const LEVEL_AKTIVITAS = Object.keys(AKTIVITAS_KE_DB) as ActivityLevel[];
-
-function aktivitasDariDb(v: unknown): ActivityLevel | null {
-  const s = String(v ?? '').trim().toLowerCase();
-  if (['ringan', 'rendah', 'low'].includes(s)) return 'low';
-  if (['sedang', 'medium'].includes(s)) return 'medium';
-  if (['berat', 'tinggi', 'high'].includes(s)) return 'high';
-  return null;
-}
 
 // Jenis kelamin disimpan persis 'Pria' atau 'Wanita' (atau NULL), karena models/Profil.ts
 // membandingkan gender === 'Pria' dan memakai rumus BMR wanita untuk nilai lain apa pun,
@@ -86,6 +83,7 @@ async function bacaProfil(userId: number): Promise<ProfileData | null> {
     email: r.email,
     phoneNumber: r.no_hp ?? null,
     caloriesGoal: angkaAtauNull(r.target_kalori),
+    caloriesGoalAuto: (await Kebutuhan_Nutrisi.hitungOtomatis(userId))?.targetKalori ?? null,
     weightKg: angkaAtauNull(r.berat_kg),
     heightCm: angkaAtauNull(r.tinggi_cm),
     age: angkaAtauNull(r.usia),
@@ -199,6 +197,7 @@ router.put('/', async (req: Request, res: Response) => {
     const idProfil = profil[0].id_profil;
 
     if (d.caloriesGoal === null) {
+      // Tanpa target tersimpan, aplikasi memakai target otomatis dari profil (atau bawaan 2000 kcal)
       await conn.query('DELETE FROM kebutuhan_nutrisi WHERE id_profil = ?', [idProfil]);
     } else {
       // Makro hanya dihitung ulang jika target kalorinya berubah, supaya makro yang diatur sendiri

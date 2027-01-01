@@ -4,7 +4,8 @@
 //   PUT /api/weight/:date  -> body { weightKg }, balasan { status, entry, currentKg }
 //
 // currentKg = berat di profil (sama dengan Personal Details). Ikut berubah jika
-// tanggal yang diisi adalah catatan paling baru.
+// tanggal yang diisi adalah catatan paling baru. Target kalori otomatis (Kebutuhan_Nutrisi.hitungOtomatis)
+// dihitung dari berat profil setiap kali dibaca, jadi ikut berubah tanpa perlu disimpan ulang di sini.
 
 import { Router, Request, Response } from 'express';
 import { RowDataPacket } from 'mysql2';

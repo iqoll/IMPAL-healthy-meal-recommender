@@ -1,4 +1,4 @@
-// DUPL-05 Rekomendasi AI -> Daily Meals dan tombol Recipe (tes-dupl-4), DUPL-07 no. 12 target protein di Chat AI (tes-dupl-5). Memakai AI sungguhan.
+// DUPL-05 Rekomendasi AI -> Daily Meals dan tombol Recipe (tes-dupl-4), DUPL-07 no. 12 dan 19 target protein di Chat AI (tes-dupl-5, tes-dupl-4). Memakai AI sungguhan.
 module.exports = async (h) => {
   const sesi = await h.akunBaru('tes-dupl-4@example.com', 'Tes Dupl Empat');
   const rows = () => h.db(`select cast(l.tanggal as char) t,l.waktu_makan w,l.porsi,m.nama_menu n,m.kalori k,m.protein_g p,m.karbo_g c,m.lemak_g f,m.kategori kat from log_kalender l join menu_makanan m using(id_menu) where l.id_pengguna=${sesi.user.id} order by l.id_log`).map((r) => Object.values(r).join('/')).join(' | ') || '(kosong)';
@@ -17,6 +17,10 @@ module.exports = async (h) => {
   await add.waitFor({ timeout: 120000 }); await wait(800);
   const r = s.chatRecipe;
   h.ok('DUPL-05_01', 'chat -> kartu resep dengan Add to Daily Meals', !!r, JSON.stringify(r)); await s.shot('DUPL-05_01');
+  // DUPL-07 no. 19: akun ini belum punya target & profil -> target bawaan 75 g protein, dibagi per waktu makan
+  const PORSI = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snack: 0.1 };
+  const harapanProtein = r ? Math.max(1, Math.round(75 * PORSI[r.mealType])) : null;
+  h.ok('DUPL-07_19', 'akun tanpa target -> proteinTarget dari target bawaan 75 g', !!r && r.proteinTarget === harapanProtein, `mealType ${r?.mealType}, proteinTarget ${r?.proteinTarget}, harapan ${harapanProtein}`);
 
   s.offline = true; s.dlg = ''; await add.click(); await wait(1000);
   h.ok('DUPL-05_06', 'Add saat server mati -> pesan gagal, tetap di Chat', /Gagal/.test(s.dlg) && p.url().includes('chat') && await T(POPUP).count() === 0, s.dlg + ' | url ' + p.url()); await s.shotDlg('DUPL-05_06'); s.offline = false;

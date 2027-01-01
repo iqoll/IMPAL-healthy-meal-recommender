@@ -4,6 +4,7 @@
 import { RowDataPacket } from 'mysql2';
 import { PoolConnection } from 'mysql2/promise';
 import pool from '../database/connection';
+import { FAKTOR_AKTIVITAS, FAKTOR_AKTIVITAS_BAWAAN, levelAktivitasDariDb, Profil } from './Profil';
 
 export type WaktuMakan = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
@@ -16,6 +17,15 @@ const PORSI_WAKTU_MAKAN: Record<WaktuMakan, number> = {
 };
 
 export const KALORI_BAWAAN = 2000; // kcal
+const BATAS_KALORI = { min: 500, max: 10000 }; // sama dengan validasi Calories Goal (routes/profile.ts)
+
+// Asal target harian:
+//   manual  = disimpan pengguna (Edit Calories & Nutrients atau Calories Goal di Personal Details)
+//   auto    = dihitung dari profil (berat, tinggi, usia, jenis kelamin, Activity Level)
+//   default = profil belum lengkap, dipakai 2000 kcal
+export type SumberTarget = 'manual' | 'auto' | 'default';
+
+const angkaAtauNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export class Kebutuhan_Nutrisi {
   constructor(
@@ -78,17 +88,60 @@ export class Kebutuhan_Nutrisi {
     );
   }
 
-  // Untuk Meals, Calendar & Home: jika pengguna belum mengisi target kalori di Personal Details,
-  // dipakai target bawaan 2000 kcal (isDefault = true)
-  public static async targetHarian(userId: number) {
+  // Target otomatis dari profil lewat Profil.hitungKebutuhanNutrisi() (Algoritma 3.4.1), dengan faktor
+  // aktivitas dari Activity Level. Butuh berat, tinggi, usia, dan jenis kelamin; jika salah satunya belum
+  // diisi, hasilnya null. Jenis kelamin harus persis 'Pria' atau 'Wanita', karena rumusnya memakai rumus
+  // wanita untuk nilai lain apa pun. Tidak disimpan ke database: dihitung setiap kali dibaca, sehingga
+  // langsung ikut berubah saat berat (Update Weight atau Personal Details) atau data profil lain berubah.
+  public static async hitungOtomatis(userId: number): Promise<Kebutuhan_Nutrisi | null> {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      'SELECT usia, jenis_kelamin, tinggi_cm, berat_kg, level_aktivitas FROM profil WHERE id_pengguna = ?',
+      [userId],
+    );
+    const r = rows[0];
+    if (!r) return null;
+
+    const berat = angkaAtauNull(r.berat_kg);
+    const tinggi = angkaAtauNull(r.tinggi_cm);
+    const usia = angkaAtauNull(r.usia);
+    const gender = r.jenis_kelamin;
+    if (berat === null || tinggi === null || usia === null) return null;
+    if (gender !== 'Pria' && gender !== 'Wanita') return null;
+
+    const level = levelAktivitasDariDb(r.level_aktivitas);
+    const faktor = level ? FAKTOR_AKTIVITAS[level] : FAKTOR_AKTIVITAS_BAWAAN;
+    // Nama & username tidak dipakai dalam perhitungan
+    const hasil = new Profil('', '', gender, tinggi, berat).hitungKebutuhanNutrisi(usia, faktor);
+
+    // Kombinasi profil yang ekstrem (mis. 20 kg) bisa menghasilkan < 500 kcal: dibatasi ke rentang
+    // yang sama dengan Calories Goal, lalu makronya dibagi ulang dengan rasio yang sama
+    const kalori = Math.min(BATAS_KALORI.max, Math.max(BATAS_KALORI.min, hasil.targetKaloriHarian));
+    if (kalori !== hasil.targetKaloriHarian) return Kebutuhan_Nutrisi.dariKalori(kalori);
+    return new Kebutuhan_Nutrisi(hasil.targetKaloriHarian, hasil.targetProtein, hasil.targetKarbohidrat, hasil.targetLemak);
+  }
+
+  // Target harian yang dipakai aplikasi: target yang disimpan pengguna, jika tidak ada dihitung otomatis
+  // dari profil, jika profil belum lengkap dipakai bawaan 2000 kcal
+  public static async targetHarianNutrisi(userId: number): Promise<{ nutrisi: Kebutuhan_Nutrisi; sumber: SumberTarget }> {
     const tersimpan = await Kebutuhan_Nutrisi.getNutrisiData(userId);
-    const nutrisi = tersimpan && tersimpan.targetKalori > 0 ? tersimpan : Kebutuhan_Nutrisi.dariKalori(KALORI_BAWAAN);
+    if (tersimpan && tersimpan.targetKalori > 0) return { nutrisi: tersimpan, sumber: 'manual' };
+
+    const otomatis = await Kebutuhan_Nutrisi.hitungOtomatis(userId);
+    if (otomatis) return { nutrisi: otomatis, sumber: 'auto' };
+
+    return { nutrisi: Kebutuhan_Nutrisi.dariKalori(KALORI_BAWAAN), sumber: 'default' };
+  }
+
+  // Untuk Meals, Calendar & Home (goal). isDefault = true jika memakai bawaan 2000 kcal.
+  public static async targetHarian(userId: number) {
+    const { nutrisi, sumber } = await Kebutuhan_Nutrisi.targetHarianNutrisi(userId);
     return {
       calories: nutrisi.targetKalori,
       protein: nutrisi.targetProtein,
       carbs: nutrisi.targetKarbohidrat,
       fats: nutrisi.targetLemak,
-      isDefault: nutrisi !== tersimpan,
+      isDefault: sumber === 'default',
+      source: sumber,
     };
   }
 

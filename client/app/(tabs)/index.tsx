@@ -121,6 +121,8 @@ export default function HomeScreen() {
       currentKg: newCurrentKg,
       byDate: new Map(prev?.byDate).set(entry.dateKey, entry.weightKg),
     }));
+    // Target kalori otomatis dihitung dari berat, jadi dimuat ulang
+    fetchDayMeals(new Date()).then(setToday).catch(() => {});
   };
 
   return (
