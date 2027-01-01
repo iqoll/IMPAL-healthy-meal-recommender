@@ -3,8 +3,9 @@
 import { ChatMessage } from '@/types/chat';
 import { getAuthToken } from '@/services/session';
 import { getApiBaseUrl } from '@/services/api';
+import { toDateKey } from '@/utils/date';
 
-// Harus lebih besar dari batas waktu OpenRouter di server (TIMEOUT_MS di server/services/openrouter.ts)
+// Harus lebih besar dari batas waktu OpenRouter di server (TIMEOUT_PERCOBAAN_MS di server/services/openrouter.ts)
 const CHAT_TIMEOUT_MS = 90_000;
 const MAX_HISTORY = 10;
 const ERROR_TEXT = 'Terjadi kesalahan pada sistem, coba lagi nanti.';
@@ -44,6 +45,7 @@ export async function sendChatMessage(
       },
       body: JSON.stringify({
         message: text,
+        date: toDateKey(new Date()), // agar AI tahu makanan yang sudah dicatat hari ini
         history: history.slice(-MAX_HISTORY).map(({ role, text }) => ({ role, text })),
         ...(mode ? { mode } : {}),
       }),

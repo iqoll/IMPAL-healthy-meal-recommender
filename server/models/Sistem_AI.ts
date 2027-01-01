@@ -1,11 +1,14 @@
 //Muhammad Fathan Yusrizal 1304221036
 // Interface tambahan sebagai representasi tipe data MenuMakanan
 
+import { RowDataPacket } from "mysql2";
+import pool from "../database/connection";
 import { Menu_Makanan } from "./Menu_Makanan";
 import { Preferensi } from "./Preferensi";
-import { Kebutuhan_Nutrisi } from "./Kebutuhan_Nutrisi";
+import { Kebutuhan_Nutrisi, SumberTarget } from "./Kebutuhan_Nutrisi";
 import { Bahan_Makanan } from "./Bahan_Makanan";
 import { PesanAI, mintaJawabanJSON, modelYangDipakai, OpenRouterError } from "../services/openrouter";
+import { keyTanggal } from "../utils/tanggal";
 
 // Bentuk rekomendasi resep yang dikirim ke aplikasi (sama dengan RecipeRecommendation di client)
 export interface RekomendasiResep {
@@ -29,16 +32,40 @@ export interface PesanRiwayat {
   text: string;
 }
 
+// Data tubuh & tujuan dari tabel profil (null = belum diisi pengguna)
+export interface DataTubuh {
+  usia: number | null;
+  jenisKelamin: string | null;
+  tinggiCm: number | null;
+  beratKg: number | null;
+  tujuan: string | null;
+  levelAktivitas: string | null;
+}
+
+// Satu makanan yang dicatat hari ini (gizi sudah dikali porsi)
+export interface MakananDimakan {
+  nama: string;
+  waktu: string;
+  kalori: number;
+  protein: number;
+  karbohidrat: number;
+  lemak: number;
+}
+
 // Data pengguna yang dimuat oleh loadKonteksData() (Sequence Diagram #6)
 export interface KonteksPengguna {
   preferensi: Preferensi | null;
   kebutuhanNutrisi: Kebutuhan_Nutrisi | null;
+  sumberTarget: SumberTarget;
+  tubuh: DataTubuh | null;
+  makananHariIni: MakananDimakan[];
   bahanMakanan: Bahan_Makanan[];
 }
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 const KUNCI_KONTEKS = 'konteksPengguna';
 const MAX_BAHAN_DI_PROMPT = 30;
+const MAX_MAKANAN_DI_PROMPT = 20;
 const SATU_HARI_MS = 24 * 60 * 60 * 1000;
 
 const SYSTEM_PROMPT = `Kamu adalah MASEH AI, asisten gizi di aplikasi rekomendasi makanan sehat MASEH.
@@ -119,8 +146,7 @@ export class Sistem_AI {
       ...this.chatHistory.map((p) => ({ role: p.role, content: p.text })),
     ];
 
-    const isi = await mintaJawabanJSON(messages, SKEMA_JAWABAN);
-    const jawaban = Sistem_AI.bacaJawaban(isi);
+    const jawaban = await mintaJawabanJSON(messages, SKEMA_JAWABAN, Sistem_AI.bacaJawaban);
     if (opsi.resep) jawaban.recipe = null; // Jawaban resep tidak memunculkan kartu menu baru
 
     // Target protein di kartu resep dihitung dari kebutuhan nutrisi pengguna, bukan tebakan model
@@ -161,17 +187,68 @@ public generateMenu(): Menu_Makanan {
 
   // Sequence Diagram #6: getPreferences() -> getNutrisiData() -> readAllBahanSorted()
   // Hasilnya disimpan di contextMemory lalu dipakai oleh processQuery().
-  public async loadKonteksData(userId: number): Promise<KonteksPengguna> {
+  // `tanggal` = hari ini menurut HP pengguna (YYYY-MM-DD), untuk membaca makanan yang dicatat hari ini.
+  public async loadKonteksData(userId: number, tanggal: string = keyTanggal(new Date())): Promise<KonteksPengguna> {
     const preferensi = (await Preferensi.getPreferences(userId))?.getPreferences() ?? null;
     // Target yang sama dengan Home & Meals: tersimpan (getNutrisiData), otomatis dari profil, atau bawaan
     // 2000 kcal. Sebelumnya hanya target tersimpan, sehingga pengguna tanpa target mendapat target
     // protein tebakan model di kartu menu (bug no. 8 di docs/log-uji.md).
-    const kebutuhanNutrisi = (await Kebutuhan_Nutrisi.targetHarianNutrisi(userId)).nutrisi.getNutrisiData();
+    const target = await Kebutuhan_Nutrisi.targetHarianNutrisi(userId);
+    const kebutuhanNutrisi = target.nutrisi.getNutrisiData();
     const bahanMakanan = await Bahan_Makanan.readAllBahanSorted(userId);
 
-    const konteks: KonteksPengguna = { preferensi, kebutuhanNutrisi, bahanMakanan };
+    const tubuh = await Sistem_AI.bacaDataTubuh(userId);
+    const makananHariIni = await Sistem_AI.bacaMakanan(userId, tanggal);
+
+    const konteks: KonteksPengguna = {
+      preferensi,
+      kebutuhanNutrisi,
+      sumberTarget: target.sumber,
+      tubuh,
+      makananHariIni,
+      bahanMakanan,
+    };
     this.contextMemory.set(KUNCI_KONTEKS, konteks);
     return konteks;
+  }
+
+  private static async bacaDataTubuh(userId: number): Promise<DataTubuh | null> {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT usia, jenis_kelamin, tinggi_cm, berat_kg, tujuan, level_aktivitas
+         FROM profil WHERE id_pengguna = ?`,
+      [userId],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      usia: Number(r.usia) || null,
+      jenisKelamin: r.jenis_kelamin || null,
+      tinggiCm: Number(r.tinggi_cm) || null,
+      beratKg: Number(r.berat_kg) || null,
+      tujuan: r.tujuan || null,
+      levelAktivitas: r.level_aktivitas || null,
+    };
+  }
+
+  private static async bacaMakanan(userId: number, tanggal: string): Promise<MakananDimakan[]> {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT m.nama_menu, l.waktu_makan, l.porsi, m.kalori, m.protein_g, m.karbo_g, m.lemak_g
+         FROM log_kalender l JOIN menu_makanan m ON m.id_menu = l.id_menu
+        WHERE l.id_pengguna = ? AND l.tanggal = ?
+        ORDER BY l.dicatat_pada, l.id_log`,
+      [userId, tanggal],
+    );
+    return rows.map((r) => {
+      const gizi = (v: unknown) => (Number(v) || 0) * (Number(r.porsi) || 1);
+      return {
+        nama: r.nama_menu,
+        waktu: r.waktu_makan ?? 'snack',
+        kalori: gizi(r.kalori),
+        protein: gizi(r.protein_g),
+        karbohidrat: gizi(r.karbo_g),
+        lemak: gizi(r.lemak_g),
+      };
+    });
   }
 
   public clearChatHistory(): void {
@@ -187,7 +264,7 @@ public generateMenu(): Menu_Makanan {
       return 'Data profil, alergi, dan pantangan pengguna belum tersedia. Jika relevan, tanyakan alergi atau pantangannya.';
     }
 
-    const { preferensi, kebutuhanNutrisi, bahanMakanan } = konteks!;
+    const { preferensi, kebutuhanNutrisi, sumberTarget, tubuh, makananHariIni, bahanMakanan } = konteks!;
     const daftar = (list: string[] | undefined) => (list && list.length > 0 ? list.join(', ') : 'tidak ada');
     const baris: string[] = ['DATA PENGGUNA (dari database aplikasi, gunakan untuk rekomendasi):'];
 
@@ -202,6 +279,16 @@ public generateMenu(): Menu_Makanan {
       baris.push('- Preferensi makanan (alergi/diet) belum diisi pengguna.');
     }
 
+    const dataTubuh = [
+      tubuh?.jenisKelamin && `jenis kelamin ${tubuh.jenisKelamin}`,
+      tubuh?.usia && `usia ${tubuh.usia} tahun`,
+      tubuh?.tinggiCm && `tinggi ${tubuh.tinggiCm} cm`,
+      tubuh?.beratKg && `berat ${tubuh.beratKg} kg`,
+      tubuh?.levelAktivitas && `tingkat aktivitas ${tubuh.levelAktivitas}`,
+    ].filter(Boolean);
+    if (dataTubuh.length > 0) baris.push(`- Profil: ${dataTubuh.join(', ')}`);
+    baris.push(`- Tujuan diet: ${tubuh?.tujuan ?? 'belum diisi pengguna'}`);
+
     if (kebutuhanNutrisi) {
       const k = kebutuhanNutrisi;
       const porsi = MEAL_TYPES.map((w) => {
@@ -209,12 +296,13 @@ public generateMenu(): Menu_Makanan {
         return `${w} ±${t.kalori} kkal / ${t.protein} g protein`;
       }).join('; ');
       baris.push(
-        `- Kebutuhan harian: ${k.targetKalori} kkal, protein ${k.targetProtein} g, karbohidrat ${k.targetKarbohidrat} g, lemak ${k.targetLemak} g`,
+        `- Kebutuhan harian${sumberTarget === 'default' ? ' (angka umum, karena profil pengguna belum lengkap)' : ''}: ${k.targetKalori} kkal, protein ${k.targetProtein} g, karbohidrat ${k.targetKarbohidrat} g, lemak ${k.targetLemak} g`,
         `- Target per waktu makan: ${porsi}`,
       );
     } else {
       baris.push('- Kebutuhan nutrisi harian belum dihitung.');
     }
+    baris.push(...Sistem_AI.barisMakananHariIni(makananHariIni, kebutuhanNutrisi));
 
     const hariIni = new Date();
     hariIni.setHours(0, 0, 0, 0);
@@ -247,12 +335,40 @@ public generateMenu(): Menu_Makanan {
       '- Jika cocok dengan permintaan, utamakan gaya masakan favorit pengguna.',
       '- Utamakan bahan yang tersedia di rumah, terutama yang paling cepat kedaluwarsa. Sebutkan bahan rumah yang dipakai di "text".',
       '- Sesuaikan kalori dan protein menu dengan target waktu makan yang diminta (jika tidak disebut, pilih yang paling sesuai).',
+      '- Perhatikan makanan yang sudah dimakan hari ini: jangan mengulang menu yang sama dan usahakan menu muat di sisa target. Jika sisa kalori sedikit atau sudah terlewati, pilih menu ringan, tetapi jangan menyarankan melewatkan makan.',
+      '- Sesuaikan saran dengan tujuan diet, usia, dan tingkat aktivitas pengguna jika datanya ada.',
       // Hanya jika pengguna sudah mengisi Food Preferences (daftar alergi kosong = tidak punya alergi)
       preferensi
         ? '- Jangan menanyakan alergi atau pantangan lagi karena datanya sudah tersedia.'
         : '- Alergi pengguna belum diketahui: jika relevan, tanyakan alergi atau pantangannya, atau sarankan mengisi Food Preferences di Profile.',
     );
     return baris.join('\n');
+  }
+
+  private static barisMakananHariIni(makanan: MakananDimakan[], target: Kebutuhan_Nutrisi | null): string[] {
+    if (makanan.length === 0) return ['- Pengguna belum mencatat makanan hari ini (belum tentu belum makan).'];
+
+    const total = (kunci: 'kalori' | 'protein' | 'karbohidrat' | 'lemak') =>
+      Math.round(makanan.reduce((jumlah, m) => jumlah + m[kunci], 0));
+    const daftar = makanan
+      .slice(0, MAX_MAKANAN_DI_PROMPT)
+      .map((m) => `${m.nama} (${m.waktu}, ${Math.round(m.kalori)} kkal)`);
+    if (makanan.length > daftar.length) daftar.push(`dan ${makanan.length - daftar.length} makanan lain`);
+
+    const baris = [
+      `- Sudah dimakan hari ini: ${daftar.join('; ')}`,
+      `- Total hari ini: ${total('kalori')} kkal, protein ${total('protein')} g, karbohidrat ${total('karbohidrat')} g, lemak ${total('lemak')} g`,
+    ];
+    if (target) {
+      const sisa = (nilaiTarget: number, dimakan: number, satuan: string) => {
+        const selisih = Math.round(nilaiTarget - dimakan);
+        return selisih >= 0 ? `sisa ${selisih} ${satuan}` : `sudah lewat ${-selisih} ${satuan}`;
+      };
+      baris.push(
+        `- Dibanding target hari ini: kalori ${sisa(target.targetKalori, total('kalori'), 'kkal')}, protein ${sisa(target.targetProtein, total('protein'), 'g')}`,
+      );
+    }
+    return baris;
   }
 
   // Ubah teks JSON dari model menjadi JawabanAI yang aman dipakai aplikasi
@@ -266,14 +382,14 @@ public generateMenu(): Menu_Makanan {
     } catch {
       // JSON yang rusak jangan ditampilkan mentah ke pengguna
       if (bersih.startsWith('{')) {
-        throw new OpenRouterError('Jawaban AI bukan JSON yang valid', 'layanan');
+        throw new OpenRouterError('Jawaban AI bukan JSON yang valid', 'jawaban_rusak');
       }
       // Model tidak mengikuti format JSON: tampilkan saja sebagai teks biasa
       return { text: isi.trim(), recipe: null };
     }
 
     if (typeof data?.text !== 'string' || !data.text.trim()) {
-      throw new OpenRouterError('Jawaban AI tidak berisi teks', 'layanan');
+      throw new OpenRouterError('Jawaban AI tidak berisi teks', 'jawaban_rusak');
     }
     return { text: data.text.trim(), recipe: Sistem_AI.validasiResep(data.recipe) };
   }

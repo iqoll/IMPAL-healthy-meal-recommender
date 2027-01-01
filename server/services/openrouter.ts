@@ -7,21 +7,34 @@ export interface PesanAI {
   content: string;
 }
 
-export type JenisErrorAI = 'belum_dikonfigurasi' | 'kuota' | 'kredensial' | 'timeout' | 'layanan';
+// jawaban_rusak = model menjawab, tetapi jawabannya terpotong, kosong, atau bukan JSON yang valid
+export type JenisErrorAI = 'belum_dikonfigurasi' | 'kuota' | 'kredensial' | 'timeout' | 'jawaban_rusak' | 'layanan';
 
 export class OpenRouterError extends Error {
-  constructor(message: string, public readonly jenis: JenisErrorAI) {
+  constructor(
+    message: string,
+    public readonly jenis: JenisErrorAI,
+    public readonly model?: string, // model yang menjawab, jika diketahui
+  ) {
     super(message);
     this.name = 'OpenRouterError';
   }
 }
 
-// Model gratis yang mendukung structured output. Bisa diganti lewat OPENROUTER_MODEL di .env
-// (pisahkan dengan koma untuk beberapa model cadangan).
-const DEFAULT_MODELS = 'meta/muse-ember-1.1:free,nvidia/nemotron-3.5-super-vl:free';
-// Model gratis sering butuh 20-45 detik (termasuk proses berpikir), jadi batasnya dibuat longgar.
-// Batas waktu di aplikasi (CHAT_TIMEOUT_MS di client/services/chat.ts) harus lebih besar dari ini.
-const TIMEOUT_MS = 75_000;
+// Model gratis yang mendukung structured output, urut dari yang diutamakan (dicek 1 Jan 2027).
+// Jika model pertama gagal atau sudah tidak gratis, OpenRouter otomatis memakai model berikutnya.
+// Bisa diganti lewat OPENROUTER_MODEL di .env (pisahkan dengan koma untuk beberapa model cadangan).
+const DEFAULT_MODELS =
+  'prime-intellect/intellect-4:free,nvidia/nemotron-3.5-super-vl:free,particle-ai/particle-1:free';
+
+// Token "berpikir" model ikut dihitung di max_tokens, jadi jatahnya dibuat jauh lebih besar dari
+// panjang jawabannya. Model cadangan pernah memakai 3.627 token untuk satu jawaban (bug no. 11 dan 13
+// di docs/log-uji.md), sehingga batas lama (4000) kadang membuat jawaban terpotong.
+const MAX_TOKENS = 10_000;
+
+// Batas waktu percobaan pertama dan kedua. Jumlahnya harus lebih kecil dari batas waktu di aplikasi
+// (CHAT_TIMEOUT_MS di client/services/chat.ts).
+const TIMEOUT_PERCOBAAN_MS = [45_000, 35_000];
 
 // Env dibaca saat dipanggil (bukan saat import), karena dotenv baru dijalankan di index.ts
 function bacaKonfigurasi() {
@@ -50,13 +63,40 @@ function jenisDariStatus(status: number): JenisErrorAI {
 
 /**
  * Kirim percakapan ke OpenRouter dan minta jawaban berupa JSON sesuai `schema`.
- * Mengembalikan isi teks jawaban (string JSON) dari model.
+ * `baca` mengubah teks jawaban menjadi data, dan melempar OpenRouterError 'jawaban_rusak' jika isinya tidak valid.
+ * Jawaban yang rusak (mis. terpotong) atau terlalu lama diminta ulang satu kali dengan mendahulukan model lain.
  */
-export async function mintaJawabanJSON(
+export async function mintaJawabanJSON<T>(
   messages: PesanAI[],
   schema: Record<string, unknown>,
-): Promise<string> {
-  const { apiKey, models, baseUrl } = bacaKonfigurasi();
+  baca: (isi: string) => T,
+): Promise<T> {
+  let { models } = bacaKonfigurasi();
+
+  for (let percobaan = 0; ; percobaan++) {
+    try {
+      return await kirimPermintaan(models, messages, schema, baca, TIMEOUT_PERCOBAAN_MS[percobaan]);
+    } catch (err) {
+      const bisaDiulang =
+        err instanceof OpenRouterError && (err.jenis === 'jawaban_rusak' || err.jenis === 'timeout');
+      if (!bisaDiulang || percobaan === TIMEOUT_PERCOBAAN_MS.length - 1) throw err;
+
+      console.warn(`[openrouter] ${err.message} (model: ${err.model ?? 'tidak diketahui'}), mencoba sekali lagi`);
+      // Model yang baru saja gagal dipindah ke urutan terakhir
+      const gagal = err.model && models.includes(err.model) ? err.model : models[0];
+      models = [...models.filter((m) => m !== gagal), gagal];
+    }
+  }
+}
+
+async function kirimPermintaan<T>(
+  models: string[],
+  messages: PesanAI[],
+  schema: Record<string, unknown>,
+  baca: (isi: string) => T,
+  timeoutMs: number,
+): Promise<T> {
+  const { apiKey, baseUrl } = bacaKonfigurasi();
 
   let res: Response;
   try {
@@ -70,9 +110,7 @@ export async function mintaJawabanJSON(
       body: JSON.stringify({
         ...(models.length > 1 ? { models } : { model: models[0] }),
         messages,
-        // Model gratis default adalah model "berpikir": token berpikir ikut dihitung di max_tokens,
-        // jadi jatahnya dibuat longgar dan proses berpikirnya dibatasi agar jawaban tidak terpotong.
-        max_tokens: 4000,
+        max_tokens: MAX_TOKENS,
         reasoning: { effort: 'low', exclude: true },
         temperature: 0.7,
         response_format: {
@@ -82,11 +120,11 @@ export async function mintaJawabanJSON(
         // Hanya pakai provider yang benar-benar mendukung response_format di atas
         provider: { require_parameters: true },
       }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err: any) {
     if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
-      throw new OpenRouterError(`Tidak ada jawaban dari OpenRouter dalam ${TIMEOUT_MS / 1000} detik`, 'timeout');
+      throw new OpenRouterError(`Tidak ada jawaban dari OpenRouter dalam ${timeoutMs / 1000} detik`, 'timeout');
     }
     throw new OpenRouterError(`Gagal menghubungi OpenRouter: ${err?.message ?? err}`, 'layanan');
   }
@@ -98,7 +136,7 @@ export async function mintaJawabanJSON(
     data = await res.json();
   } catch (err: any) {
     if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
-      throw new OpenRouterError(`Tidak ada jawaban dari OpenRouter dalam ${TIMEOUT_MS / 1000} detik`, 'timeout');
+      throw new OpenRouterError(`Tidak ada jawaban dari OpenRouter dalam ${timeoutMs / 1000} detik`, 'timeout');
     }
   }
 
@@ -112,14 +150,21 @@ export async function mintaJawabanJSON(
     );
   }
 
+  const model = typeof data?.model === 'string' ? data.model : undefined;
   const choice = data?.choices?.[0];
   if (choice?.finish_reason === 'length') {
-    throw new OpenRouterError('Jawaban AI terpotong karena melebihi max_tokens', 'layanan');
+    throw new OpenRouterError('Jawaban AI terpotong karena melebihi max_tokens', 'jawaban_rusak', model);
   }
 
   const content = choice?.message?.content;
   if (typeof content !== 'string' || !content.trim()) {
-    throw new OpenRouterError('OpenRouter mengembalikan jawaban kosong', 'layanan');
+    throw new OpenRouterError('OpenRouter mengembalikan jawaban kosong', 'jawaban_rusak', model);
   }
-  return content;
+
+  try {
+    return baca(content);
+  } catch (err) {
+    if (err instanceof OpenRouterError) throw new OpenRouterError(err.message, err.jenis, model);
+    throw err;
+  }
 }
