@@ -6,7 +6,7 @@ module.exports = async (h) => {
   const daftar = (email, nama = 'Tes Otp', password = PW) => h.api('POST', '/api/auth/register', { nama, email, password });
   const verif = (email, kode) => h.api('POST', '/api/auth/otp/verify', { email, kode });
   const resend = (email) => h.api('POST', '/api/auth/otp/resend', { email });
-  const login = (email, password = PW) => h.api('POST', '/api/auth/login', { email, password });
+  const login = (email, password = PW, perangkat) => h.api('POST', '/api/auth/login', { email, password, perangkat });
   const id = (email) => h.db(`select id_pengguna id from pengguna where email='${email}'`)[0]?.id;
   const kodeTerbaru = (email) => h.db(`select * from kode_otp where id_pengguna=${id(email)} order by id_kode desc limit 1`)[0];
   const mundurkan = (email, detik) => h.db(`update kode_otp set dibuat_pada = dibuat_pada - interval ${detik} second where id_pengguna=${id(email)}`);
@@ -161,7 +161,7 @@ module.exports = async (h) => {
 
   // ================= Batas login gagal =================
   const C = 'tes-lock-1@example.com';
-  await h.akunBaru(C, 'Tes Kunci');
+  const { perangkat: pC } = await h.akunBaru(C, 'Tes Kunci'); // perangkat tepercaya: login benar tanpa kode login
   const gagal28 = [];
   for (let i = 0; i < 4; i++) gagal28.push(await login(C, 'Salah12345'));
   h.ok('DUPL-01_28', 'login gagal 1-4 kali: ditolak, peringatan sisa percobaan mulai percobaan ke-3',
@@ -177,7 +177,7 @@ module.exports = async (h) => {
       r29.json.tungguDetik > 890 && r29.json.tungguDetik <= 900,
     `${j(r29)} | tungguDetik ${r29.json.tungguDetik}`);
 
-  const r30 = await login(C);
+  const r30 = await login(C, PW, pC);
   const s3 = await h.buka();
   await s3.p.goto(h.APP + '/login', { timeout: 200000 }); await s3.T('Welcome back').waitFor({ timeout: 180000 }); await s3.wait(800);
   await s3.P('e.g janedoe@gmail.com').fill(C); await s3.P('****************').fill(PW); s3.dlg = '';
@@ -191,14 +191,14 @@ module.exports = async (h) => {
 
   // 15 menit dilewati
   h.db(`update login_gagal set terkunci_sampai = now() - interval 1 second, gagal_pertama_pada = gagal_pertama_pada - interval 16 minute where email='${C}'`);
-  const r31 = await login(C);
+  const r31 = await login(C, PW, pC);
   const sisa31 = h.db(`select count(*) n from login_gagal where email='${C}'`)[0].n;
   h.ok('DUPL-01_31', 'setelah kunci berakhir, password benar -> login berhasil dan hitungan dihapus',
     r31.status === 200 && !!r31.json.token && sisa31 === 0, `${r31.status} token ${r31.json.token ? 'ada' : 'tidak ada'} | baris login_gagal: ${sisa31}`);
 
   const gagal32 = [];
   for (let i = 0; i < 4; i++) gagal32.push(await login(C, 'Salah12345'));
-  const r32a = await login(C), r32b = await login(C, 'Salah12345');
+  const r32a = await login(C, PW, pC), r32b = await login(C, 'Salah12345');
   h.ok('DUPL-01_32', 'login berhasil me-reset hitungan gagal',
     gagal32[3].status === 401 && r32a.status === 200 && r32b.status === 401 && r32b.json.sisaPercobaan === 4,
     `4 gagal: ${gagal32.map((r) => r.status).join(',')} | benar: ${r32a.status} | gagal lagi: ${j(r32b)}, sisaPercobaan ${r32b.json.sisaPercobaan}`);

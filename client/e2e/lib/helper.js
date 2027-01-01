@@ -10,6 +10,7 @@ const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const crypto = require('crypto');
 
 const APP = (process.env.E2E_APP || 'http://localhost:8081').replace(/\/+$/, '');
 const API = (process.env.E2E_API || 'http://localhost:5000').replace(/\/+$/, '');
@@ -81,21 +82,33 @@ function verifikasiLangsung(email) {
   if (!EMAIL_UJI.test(email)) throw new Error('Menolak mengubah akun bukan uji: ' + email);
   db(`update pengguna set email_terverifikasi_pada=now() where email='${email}'`);
 }
+// Perangkat tepercaya untuk akun uji langsung di database (tanpa kode OTP login), untuk spesifikasi
+// yang tidak menguji OTP login. Kembalikan token aslinya (dikirim saat login / disimpan di browser).
+function perangkatLangsung(email) {
+  if (!EMAIL_UJI.test(email)) throw new Error('Menolak mengubah akun bukan uji: ' + email);
+  const token = crypto.randomBytes(32).toString('hex');
+  db(`insert into perangkat_tepercaya (id_pengguna, token_hash, kedaluwarsa_pada)
+      select id_pengguna, sha2('${token}', 256), now() + interval 30 day from pengguna where email='${email}'`);
+  return token;
+}
 // Dicatat supaya dihapus otomatis oleh runner setelah spesifikasi selesai
 function catatAkun(email) {
   hapusAkun(email);
   akunDibuat.add(email);
 }
 // Akun sementara: dihapus dulu kalau sisa dari percobaan sebelumnya, lalu dibuat baru lewat API.
-// Emailnya langsung ditandai terverifikasi (OTP diuji di spesifikasi auth dan otp).
+// Emailnya langsung ditandai terverifikasi dan diberi satu perangkat tepercaya, jadi login tidak
+// meminta kode OTP (OTP diuji di spesifikasi auth, otp, lupa, dan perangkat).
+// perangkat = token perangkat tepercaya, untuk login lewat API atau buka({ perangkat }).
 async function akunBaru(email, nama) {
   catatAkun(email);
   const reg = await api('POST', '/api/auth/register', { nama, email, password: 'Password123' });
   if (reg.status !== 201) throw new Error('register gagal ' + JSON.stringify(reg));
   verifikasiLangsung(email);
-  const log = await api('POST', '/api/auth/login', { email, password: 'Password123' });
+  const perangkat = perangkatLangsung(email);
+  const log = await api('POST', '/api/auth/login', { email, password: 'Password123', perangkat });
   if (log.status !== 200) throw new Error('login gagal ' + JSON.stringify(log));
-  return { token: log.json.token, user: log.json.user };
+  return { token: log.json.token, user: log.json.user, perangkat };
 }
 
 // ---- Pencatatan hasil
@@ -117,7 +130,8 @@ function opsiChrome() {
   return fs.existsSync(win) ? { executablePath: win } : { channel: 'chrome' };
 }
 
-async function buka({ width = 390, height = 844, touch = false, sesi = null } = {}) {
+// perangkat: { email: token } -> browser dianggap perangkat yang sudah pernah lolos kode OTP login
+async function buka({ width = 390, height = 844, touch = false, sesi = null, perangkat = null } = {}) {
   const b = await chromium.launch(opsiChrome());
   browserTerbuka.add(b);
   b.on('disconnected', () => browserTerbuka.delete(b));
@@ -150,6 +164,9 @@ async function buka({ width = 390, height = 844, touch = false, sesi = null } = 
     document.head.append(c);
   }));
   if (sesi) await p.addInitScript((x) => localStorage.setItem('maseh.session', x), JSON.stringify(sesi));
+  if (perangkat) await p.addInitScript((x) => localStorage.setItem('maseh.perangkat', x), JSON.stringify(perangkat));
+  // Token perangkat yang tersimpan di browser ini (diisi aplikasi setelah kode OTP benar)
+  s.perangkatTersimpan = async () => JSON.parse((await p.evaluate(() => localStorage.getItem('maseh.perangkat'))) || '{}');
   const V = (x) => x.filter({ visible: true });
   s.wait = (ms) => p.waitForTimeout(ms);
   s.V = V;
@@ -222,6 +239,6 @@ async function selesai({ simpanAkun = false } = {}) {
 }
 
 module.exports = {
-  buka, api, db, akunBaru, catatAkun, verifikasiLangsung, kodeOtp, jumlahEmail, folderEmail,
+  buka, api, db, akunBaru, catatAkun, verifikasiLangsung, perangkatLangsung, kodeOtp, jumlahEmail, folderEmail,
   ok, simpanJson, APP, API, SHOTS, hariIni, mulai, selesai,
 };

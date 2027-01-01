@@ -1,5 +1,5 @@
 // app/login.tsx
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   ScrollView,
@@ -8,12 +8,13 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/styles/global';
-import { showError, showMessage } from '@/utils/confirm';
+import { showError } from '@/utils/confirm';
 import LoginHeader from '@/components/LoginHeader';
 import LoginForm from '@/components/LoginForm';
 import LoginFooter from '@/components/LoginFooter';
 import { setSession } from '@/services/session';
-import { getApiBaseUrl } from '@/services/api';
+import { postAuth, setTantanganLogin } from '@/services/auth';
+import { ambilTokenPerangkat } from '@/services/perangkat';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -24,30 +25,28 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  // State isLoading baru berlaku setelah render ulang, jadi ketukan cepat berikutnya ditahan lewat ref
+  const sedangLogin = useRef(false);
 
   const handleLogin = async () => {
+    if (sedangLogin.current) return;
     if (!email || !password) {
       showError('Peringatan', 'Email dan password tidak boleh kosong');
       return;
     }
 
+    sedangLogin.current = true;
     setIsLoading(true);
     try {
-      const API_URL = `${getApiBaseUrl()}/api/auth/login`;
-      
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      
-      const result = await response.json();
-      
-      if (response.ok) {
+      // Token perangkat tepercaya (jika ada): login dari perangkat ini tidak perlu kode OTP lagi
+      const perangkat = await ambilTokenPerangkat(email);
+      const { ok, status, json: result } = await postAuth('/login', { email, password, perangkat });
+
+      if (ok) {
         // Simpan token agar request lain tahu siapa penggunanya.
         // Setelah sesi tersimpan, app/_layout.tsx otomatis memindahkan ke halaman utama.
         await setSession(result.token, result.user);
-      } else if (response.status === 403 && result.code === 'EMAIL_BELUM_VERIFIKASI') {
+      } else if (status === 403 && result.code === 'EMAIL_BELUM_VERIFIKASI') {
         // Password benar tetapi email belum diverifikasi: masukkan kode OTP dulu
         router.replace({
           pathname: '/verify-email',
@@ -58,7 +57,20 @@ export default function LoginScreen() {
             pesan: result.message,
           },
         });
-      } else if (response.status === 429) {
+      } else if (status === 403 && result.code === 'PERLU_KODE_LOGIN') {
+        // Password benar, tetapi login dari perangkat baru: masukkan kode OTP login dari email
+        setTantanganLogin(result.tantangan);
+        router.replace({
+          pathname: '/verify-email',
+          params: {
+            tujuan: 'login',
+            email: result.email,
+            berlaku: String(result.berlakuDetik ?? 0),
+            kirimUlang: String(result.kirimUlangDetik ?? 0),
+            pesan: result.message,
+          },
+        });
+      } else if (status === 429) {
         // Terlalu banyak login gagal: dikunci sementara oleh server
         showError('Login Dikunci', result.message || 'Terlalu banyak percobaan login. Coba lagi nanti.');
       } else {
@@ -69,6 +81,7 @@ export default function LoginScreen() {
       console.error(error);
       showError('Error', 'Gagal terhubung ke server. Pastikan backend aktif.');
     } finally {
+      sedangLogin.current = false;
       setIsLoading(false);
     }
   };
@@ -93,7 +106,7 @@ export default function LoginScreen() {
           setPassword={setPassword}
           showPassword={showPassword}
           setShowPassword={setShowPassword}
-          onForgotPassword={() => showMessage('Info', 'Fitur lupa password belum tersedia')}
+          onForgotPassword={() => router.replace({ pathname: '/forgot-password', params: { email: email.trim() } })}
         />
         
         <LoginFooter

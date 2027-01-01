@@ -1,5 +1,6 @@
 // services/otp.ts
-// Kode OTP 6 digit yang dikirim lewat email (saat ini untuk verifikasi email setelah registrasi).
+// Kode OTP 6 digit yang dikirim lewat email, untuk verifikasi email setelah registrasi, reset password
+// (Forgot Password), dan login dari perangkat baru. Kode tiap tujuan dihitung terpisah.
 // Aturan:
 //   - kode berlaku 10 menit, dan hanya kode TERBARU yang berlaku
 //   - kode salah maksimal 5 kali, setelah itu harus minta kode baru
@@ -21,7 +22,30 @@ export const OTP = {
   MAKS_SALAH: 5,
 } as const;
 
-export type TujuanOtp = 'verifikasi_email';
+export type TujuanOtp = 'verifikasi_email' | 'reset_password' | 'login';
+
+// Isi email dan nama kode per tujuan
+const TEKS_TUJUAN: Record<TujuanOtp, { namaKode: string; subjek: string; kalimat: string; abaikan: string }> = {
+  verifikasi_email: {
+    namaKode: 'kode verifikasi',
+    subjek: 'Kode verifikasi MASEH',
+    kalimat: 'Kode verifikasi email MASEH kamu',
+    abaikan: 'Abaikan email ini jika kamu tidak mendaftar di MASEH.',
+  },
+  reset_password: {
+    namaKode: 'kode reset password',
+    subjek: 'Kode reset password MASEH',
+    kalimat: 'Kode untuk mengatur ulang password MASEH kamu',
+    abaikan: 'Abaikan email ini jika kamu tidak meminta reset password. Password kamu tidak akan berubah.',
+  },
+  login: {
+    namaKode: 'kode login',
+    subjek: 'Kode login MASEH',
+    kalimat: 'Kode untuk login ke MASEH dari perangkat baru',
+    abaikan:
+      'Kalau kamu tidak sedang login, jangan berikan kode ini dan segera ganti password lewat Forgot Password, karena orang lain mungkin sudah mengetahui password kamu.',
+  },
+};
 
 export interface PenerimaOtp {
   id: number;
@@ -55,19 +79,20 @@ const menit = (detik: number) => Math.max(1, Math.ceil(detik / 60));
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-function isiEmail(penerima: PenerimaOtp, kode: string) {
+function isiEmail(penerima: PenerimaOtp, tujuan: TujuanOtp, kode: string) {
+  const t = TEKS_TUJUAN[tujuan];
   const teks =
     `Halo ${penerima.nama},\n\n` +
-    `Kode verifikasi email MASEH kamu: ${kode}\n` +
+    `${t.kalimat}: ${kode}\n` +
     `Kode berlaku ${OTP.BERLAKU_MENIT} menit. Jangan berikan kode ini kepada siapa pun.\n\n` +
-    'Abaikan email ini jika kamu tidak mendaftar di MASEH.';
+    t.abaikan;
   const html =
     `<p>Halo ${escapeHtml(penerima.nama)},</p>` +
-    '<p>Kode verifikasi email MASEH kamu:</p>' +
+    `<p>${t.kalimat}:</p>` +
     `<p style="font-size:28px;font-weight:bold;letter-spacing:6px">${kode}</p>` +
     `<p>Kode berlaku ${OTP.BERLAKU_MENIT} menit. Jangan berikan kode ini kepada siapa pun.</p>` +
-    '<p style="color:#777">Abaikan email ini jika kamu tidak mendaftar di MASEH.</p>';
-  return { ke: penerima.email, subjek: `Kode verifikasi MASEH: ${kode}`, teks, html };
+    `<p style="color:#777">${t.abaikan}</p>`;
+  return { ke: penerima.email, subjek: `${t.subjek}: ${kode}`, teks, html };
 }
 
 /** Keadaan kode terbaru; null jika belum pernah ada kode */
@@ -137,12 +162,16 @@ export async function kirimKode(
   );
 
   try {
-    await kirimEmail(isiEmail(penerima, kode));
+    await kirimEmail(isiEmail(penerima, tujuan, kode));
   } catch (error: any) {
     // Kode yang tidak sampai ke pengguna dihapus, supaya bisa langsung minta lagi
     await pool.query('DELETE FROM kode_otp WHERE id_kode = ?', [hasil.insertId]);
     console.error('[otp] gagal mengirim email:', error?.message);
-    return { ok: false, status: 502, message: 'Email kode verifikasi gagal dikirim. Coba lagi beberapa saat lagi.' };
+    return {
+      ok: false,
+      status: 502,
+      message: `Email ${TEKS_TUJUAN[tujuan].namaKode} gagal dikirim. Coba lagi beberapa saat lagi.`,
+    };
   }
 
   return { ok: true, terkirim: true, berlakuDetik: OTP.BERLAKU_MENIT * 60, kirimUlangDetik: OTP.JEDA_KIRIM_DETIK };

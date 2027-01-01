@@ -3,7 +3,13 @@
 //   POST /api/auth/register    daftar akun, lalu kode OTP dikirim ke email
 //   POST /api/auth/otp/verify  cek kode OTP; jika benar email terverifikasi dan langsung login
 //   POST /api/auth/otp/resend  kirim ulang kode OTP
-//   POST /api/auth/login       login; akun yang belum verifikasi diarahkan ke halaman kode OTP
+//   POST /api/auth/login       login; akun yang belum verifikasi diarahkan ke halaman kode OTP,
+//                              dan login dari perangkat baru harus memasukkan kode OTP login
+//   POST /api/auth/login/verify  cek kode OTP login dari perangkat baru, lalu perangkat diingat 30 hari
+//   POST /api/auth/login/resend  kirim ulang kode OTP login
+//   POST /api/auth/password/forgot  lupa password: kode OTP reset password dikirim ke email
+//   POST /api/auth/password/resend  kirim ulang kode reset password
+//   POST /api/auth/password/reset   cek kode + simpan password baru, lalu langsung login
 // Validasi RegEx diterapkan di sisi server sebagai lapisan keamanan kedua
 
 import { Router, Request, Response } from 'express';
@@ -13,7 +19,8 @@ import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import pool from '../database/connection';
 import { jwtSecret } from '../middleware/auth';
 import { pesanPassword } from '../utils/password';
-import { cekKode, GagalOtp, infoKodeTerbaru, InfoKode, kirimKode, PenerimaOtp } from '../services/otp';
+import { cekKode, GagalOtp, infoKodeTerbaru, InfoKode, kirimKode, OTP, PenerimaOtp, TujuanOtp } from '../services/otp';
+import { bacaTantangan, buatTantangan, buatTokenPerangkat, hapusSemuaPerangkat, perangkatTepercaya } from '../services/perangkat';
 import { BATAS_LOGIN, catatGagal, hapusGagal, pesanTerkunci, sisaKunci } from '../services/batasLogin';
 
 const router = Router();
@@ -38,14 +45,15 @@ interface BarisPengguna extends RowDataPacket {
   terverifikasi: number;
 }
 
-async function cariPengguna(email: string): Promise<BarisPengguna | null> {
+async function cariPenggunaBy(kolom: 'email' | 'id_pengguna', nilai: string | number): Promise<BarisPengguna | null> {
   const [rows] = await pool.query<BarisPengguna[]>(
     `SELECT id_pengguna, nama, email, password_hash, email_terverifikasi_pada IS NOT NULL AS terverifikasi
-       FROM pengguna WHERE email = ?`,
-    [email]
+       FROM pengguna WHERE ${kolom} = ?`,
+    [nilai]
   );
   return rows[0] ?? null;
 }
+const cariPengguna = (email: string) => cariPenggunaBy('email', email);
 
 // Jawaban gagal dari services/otp.ts -> HTTP: { status: 'error', message, tungguDetik?, sisaPercobaan? }
 function jawabGagal(res: Response, gagal: GagalOtp) {
@@ -61,14 +69,28 @@ function sesiLogin(p: BarisPengguna) {
   return { token, user: { id: p.id_pengguna, nama: p.nama, email: p.email } };
 }
 
+// Setelah kode OTP benar: sesi login + token perangkat, supaya login berikutnya dari perangkat ini
+// tidak meminta kode lagi (lihat services/perangkat.ts)
+async function sesiPerangkatBaru(p: BarisPengguna) {
+  return { ...sesiLogin(p), perangkat: await buatTokenPerangkat(p.id_pengguna) };
+}
+
+// Tanda tantangan tidak valid / lewat 15 menit: pengguna harus login ulang dengan password
+const TANTANGAN_HABIS = {
+  status: 'error',
+  code: 'TANTANGAN_TIDAK_BERLAKU',
+  message: 'Sesi login sudah habis. Silakan login ulang.',
+};
+
 // Kirim kode baru bila boleh. Jika sedang jeda kirim ulang, kode sebelumnya tetap dipakai.
 async function kirimAtauPakaiKodeLama(
   p: BarisPengguna,
+  tujuan: TujuanOtp,
   hanyaJikaPerlu: boolean
 ): Promise<InfoKode & { emailTerkirim: boolean; pesanEmail?: string }> {
-  const hasil = await kirimKode(penerima(p), 'verifikasi_email', { hanyaJikaPerlu });
+  const hasil = await kirimKode(penerima(p), tujuan, { hanyaJikaPerlu });
   if (hasil.ok) return { berlakuDetik: hasil.berlakuDetik, kirimUlangDetik: hasil.kirimUlangDetik, emailTerkirim: hasil.terkirim };
-  const lama = await infoKodeTerbaru(p.id_pengguna, 'verifikasi_email');
+  const lama = await infoKodeTerbaru(p.id_pengguna, tujuan);
   return {
     berlakuDetik: lama?.aktif ? lama.berlakuDetik : 0,
     kirimUlangDetik: hasil.tungguDetik ?? lama?.kirimUlangDetik ?? 0,
@@ -145,7 +167,7 @@ router.post('/register', async (req: Request, res: Response) => {
     }
 
     const pengguna = (await cariPengguna(trimmedEmail))!;
-    const kode = await kirimAtauPakaiKodeLama(pengguna, false);
+    const kode = await kirimAtauPakaiKodeLama(pengguna, 'verifikasi_email', false);
 
     return res.status(201).json({
       status: 'success',
@@ -170,7 +192,7 @@ router.post('/register', async (req: Request, res: Response) => {
 // ============================================================
 // POST /api/auth/otp/verify
 // Body: { email, kode }
-// Response 200: { status, message, token, user }   (langsung login)
+// Response 200: { status, message, token, user, perangkat }   (langsung login)
 // ============================================================
 router.post('/otp/verify', async (req: Request, res: Response) => {
   const { email, kode } = (req.body ?? {}) as Record<string, unknown>;
@@ -190,7 +212,7 @@ router.post('/otp/verify', async (req: Request, res: Response) => {
       'UPDATE pengguna SET email_terverifikasi_pada = NOW() WHERE id_pengguna = ? AND email_terverifikasi_pada IS NULL',
       [pengguna.id_pengguna]
     );
-    return res.status(200).json({ status: 'success', message: 'Email terverifikasi.', ...sesiLogin(pengguna) });
+    return res.status(200).json({ status: 'success', message: 'Email terverifikasi.', ...(await sesiPerangkatBaru(pengguna)) });
   } catch (error: any) {
     console.error('[otp/verify] DB error:', error.message);
     return res.status(500).json({ status: 'error', message: 'Terjadi kesalahan server.' });
@@ -229,14 +251,127 @@ router.post('/otp/resend', async (req: Request, res: Response) => {
 });
 
 // ============================================================
+// Lupa password (Forgot Password) dengan kode OTP tujuan 'reset_password'.
+// Email yang tidak terdaftar mendapat jawaban yang sama dengan email terdaftar (tanpa email
+// dikirim), supaya halaman ini tidak bisa dipakai untuk mengecek email mana yang terdaftar.
+// ============================================================
+const PESAN_KODE_RESET = 'Kalau email ini terdaftar, kode reset password sudah dikirim ke email tersebut.';
+const PESAN_KODE_RESET_BARU = 'Kalau email ini terdaftar, kode baru sudah dikirim ke email tersebut.';
+const INFO_KODE_BARU: InfoKode = { berlakuDetik: OTP.BERLAKU_MENIT * 60, kirimUlangDetik: OTP.JEDA_KIRIM_DETIK };
+
+// POST /api/auth/password/forgot
+// Body: { email }
+// Response 200: { status, message, email, berlakuDetik, kirimUlangDetik }
+// Kode reset yang masih berlaku dipakai lagi (tidak dikirim ulang); kode baru lewat /password/resend.
+router.post('/password/forgot', async (req: Request, res: Response) => {
+  const email = rapikanEmail(((req.body ?? {}) as Record<string, unknown>).email);
+  if (!EMAIL_REGEX.test(email)) {
+    return res.status(400).json({ status: 'error', message: 'Format email tidak valid.' });
+  }
+  try {
+    const pengguna = await cariPengguna(email);
+    let info = INFO_KODE_BARU;
+    if (pengguna) {
+      const hasil = await kirimKode(penerima(pengguna), 'reset_password', { hanyaJikaPerlu: true });
+      if (hasil.ok) {
+        info = { berlakuDetik: hasil.berlakuDetik, kirimUlangDetik: hasil.kirimUlangDetik };
+      } else if (hasil.status === 502) {
+        return jawabGagal(res, hasil); // email gagal dikirim
+      } else {
+        // Sedang jeda kirim ulang / sudah 5 kode dalam 1 jam: halaman kode menunjukkan kapan boleh minta lagi
+        info = { berlakuDetik: 0, kirimUlangDetik: hasil.tungguDetik ?? OTP.JEDA_KIRIM_DETIK };
+      }
+    }
+    return res.status(200).json({ status: 'success', message: PESAN_KODE_RESET, email, ...info });
+  } catch (error: any) {
+    console.error('[password/forgot] DB error:', error.message);
+    return res.status(500).json({ status: 'error', message: 'Terjadi kesalahan server.' });
+  }
+});
+
+// POST /api/auth/password/resend
+// Body: { email }
+// Response 200: { status, message, berlakuDetik, kirimUlangDetik }
+// Response 429: { status, message, tungguDetik }   (jeda 60 detik / maksimal 5 kode per jam)
+router.post('/password/resend', async (req: Request, res: Response) => {
+  const email = rapikanEmail(((req.body ?? {}) as Record<string, unknown>).email);
+  if (!EMAIL_REGEX.test(email)) {
+    return res.status(400).json({ status: 'error', message: 'Format email tidak valid.' });
+  }
+  try {
+    const pengguna = await cariPengguna(email);
+    if (!pengguna) {
+      return res.status(200).json({ status: 'success', message: PESAN_KODE_RESET_BARU, ...INFO_KODE_BARU });
+    }
+    const hasil = await kirimKode(penerima(pengguna), 'reset_password');
+    if (!hasil.ok) return jawabGagal(res, hasil);
+    return res.status(200).json({
+      status: 'success',
+      message: PESAN_KODE_RESET_BARU,
+      berlakuDetik: hasil.berlakuDetik,
+      kirimUlangDetik: hasil.kirimUlangDetik,
+    });
+  } catch (error: any) {
+    console.error('[password/resend] DB error:', error.message);
+    return res.status(500).json({ status: 'error', message: 'Terjadi kesalahan server.' });
+  }
+});
+
+// POST /api/auth/password/reset
+// Body: { email, kode, password }   (password = password baru)
+// Response 200: { status, message, token, user, perangkat }   (langsung login)
+// Response 400 dengan field 'password': password baru tidak memenuhi aturan (jatah kode tidak terpakai)
+router.post('/password/reset', async (req: Request, res: Response) => {
+  const { email, kode, password } = (req.body ?? {}) as Record<string, unknown>;
+  const emailRapi = rapikanEmail(email);
+
+  // Password dicek lebih dulu, supaya password yang ditolak tidak menghabiskan jatah percobaan kode
+  const salahPassword = teks(password) ? pesanPassword(teks(password)) : 'Password baru wajib diisi.';
+  if (salahPassword) {
+    return res.status(400).json({ status: 'error', field: 'password', message: salahPassword });
+  }
+
+  try {
+    const pengguna = await cariPengguna(emailRapi);
+    if (!pengguna) {
+      return res.status(400).json({ status: 'error', message: 'Kode tidak berlaku lagi. Minta kode baru.' });
+    }
+
+    const hasil = await cekKode(pengguna.id_pengguna, 'reset_password', kode);
+    if (!hasil.ok) return jawabGagal(res, hasil);
+
+    // Kode dari email membuktikan pemilik email, jadi email yang belum diverifikasi ikut terverifikasi
+    const passwordHash = await bcrypt.hash(teks(password), 10);
+    await pool.query(
+      `UPDATE pengguna SET password_hash = ?, email_terverifikasi_pada = COALESCE(email_terverifikasi_pada, NOW())
+        WHERE id_pengguna = ?`,
+      [passwordHash, pengguna.id_pengguna]
+    );
+    // Kunci login karena password salah berkali-kali ikut dibuka
+    await hapusGagal(emailRapi);
+    // Perangkat lain yang tadinya tepercaya harus memasukkan kode OTP lagi; perangkat ini jadi tepercaya
+    await hapusSemuaPerangkat(pengguna.id_pengguna);
+
+    return res
+      .status(200)
+      .json({ status: 'success', message: 'Password berhasil diubah.', ...(await sesiPerangkatBaru(pengguna)) });
+  } catch (error: any) {
+    console.error('[password/reset] DB error:', error.message);
+    return res.status(500).json({ status: 'error', message: 'Terjadi kesalahan server.' });
+  }
+});
+
+// ============================================================
 // POST /api/auth/login
-// Body: { email, password }
+// Body: { email, password, perangkat? }   (perangkat = token perangkat tepercaya yang tersimpan di aplikasi)
 // Response 200: { status, token, user: { id, nama, email } }
 // Response 401: password salah | 429: terlalu banyak gagal (code LOGIN_DIKUNCI)
 // Response 403: email belum diverifikasi (code EMAIL_BELUM_VERIFIKASI, + berlakuDetik, kirimUlangDetik)
+// Response 403: perangkat baru, kode OTP login dikirim ke email
+//               (code PERLU_KODE_LOGIN, + email, tantangan, berlakuDetik, kirimUlangDetik)
 // ============================================================
 router.post('/login', async (req: Request, res: Response) => {
-  const { email, password } = (req.body ?? {}) as Record<string, unknown>;
+  const { email, password, perangkat } = (req.body ?? {}) as Record<string, unknown>;
 
   if (!teks(email) || !teks(password)) {
     return res.status(400).json({
@@ -282,12 +417,29 @@ router.post('/login', async (req: Request, res: Response) => {
 
     if (!pengguna.terverifikasi) {
       // Kode baru hanya dikirim jika kode sebelumnya sudah tidak bisa dipakai
-      const kode = await kirimAtauPakaiKodeLama(pengguna, true);
+      const kode = await kirimAtauPakaiKodeLama(pengguna, 'verifikasi_email', true);
       return res.status(403).json({
         status: 'error',
         code: 'EMAIL_BELUM_VERIFIKASI',
         message: 'Email belum diverifikasi. Masukkan kode yang dikirim ke email kamu.',
         email: pengguna.email,
+        ...kode,
+      });
+    }
+
+    if (!(await perangkatTepercaya(pengguna.id_pengguna, perangkat))) {
+      // Perangkat baru: password benar, tetapi kode OTP login dari email juga harus dimasukkan.
+      // Kode baru hanya dikirim jika kode login sebelumnya sudah tidak bisa dipakai.
+      const kode = await kirimAtauPakaiKodeLama(pengguna, 'login', true);
+      return res.status(403).json({
+        status: 'error',
+        code: 'PERLU_KODE_LOGIN',
+        message:
+          kode.emailTerkirim || kode.berlakuDetik > 0
+            ? 'Login dari perangkat baru. Masukkan kode yang dikirim ke email kamu.'
+            : `Login dari perangkat baru, tetapi kode belum terkirim. ${kode.pesanEmail ?? ''}`.trim(),
+        email: pengguna.email,
+        tantangan: buatTantangan(pengguna.id_pengguna),
         ...kode,
       });
     }
@@ -299,6 +451,56 @@ router.post('/login', async (req: Request, res: Response) => {
       status: 'error',
       message: 'Terjadi kesalahan server.',
     });
+  }
+});
+
+// ============================================================
+// POST /api/auth/login/verify
+// Body: { tantangan, kode }   (tantangan dari jawaban 403 PERLU_KODE_LOGIN)
+// Response 200: { status, message, token, user, perangkat }
+// Response 401: tantangan tidak berlaku lagi (code TANTANGAN_TIDAK_BERLAKU) -> login ulang
+// ============================================================
+router.post('/login/verify', async (req: Request, res: Response) => {
+  const { tantangan, kode } = (req.body ?? {}) as Record<string, unknown>;
+  try {
+    const id = bacaTantangan(tantangan);
+    const pengguna = id ? await cariPenggunaBy('id_pengguna', id) : null;
+    if (!pengguna) return res.status(401).json(TANTANGAN_HABIS);
+
+    const hasil = await cekKode(pengguna.id_pengguna, 'login', kode);
+    if (!hasil.ok) return jawabGagal(res, hasil);
+
+    return res.status(200).json({ status: 'success', message: 'Login berhasil.', ...(await sesiPerangkatBaru(pengguna)) });
+  } catch (error: any) {
+    console.error('[login/verify] DB error:', error.message);
+    return res.status(500).json({ status: 'error', message: 'Terjadi kesalahan server.' });
+  }
+});
+
+// ============================================================
+// POST /api/auth/login/resend
+// Body: { tantangan }
+// Response 200: { status, message, berlakuDetik, kirimUlangDetik }
+// Response 429: { status, message, tungguDetik }   (jeda 60 detik / maksimal 5 kode per jam)
+// ============================================================
+router.post('/login/resend', async (req: Request, res: Response) => {
+  const { tantangan } = (req.body ?? {}) as Record<string, unknown>;
+  try {
+    const id = bacaTantangan(tantangan);
+    const pengguna = id ? await cariPenggunaBy('id_pengguna', id) : null;
+    if (!pengguna) return res.status(401).json(TANTANGAN_HABIS);
+
+    const hasil = await kirimKode(penerima(pengguna), 'login');
+    if (!hasil.ok) return jawabGagal(res, hasil);
+    return res.status(200).json({
+      status: 'success',
+      message: 'Kode baru sudah dikirim ke email kamu.',
+      berlakuDetik: hasil.berlakuDetik,
+      kirimUlangDetik: hasil.kirimUlangDetik,
+    });
+  } catch (error: any) {
+    console.error('[login/resend] DB error:', error.message);
+    return res.status(500).json({ status: 'error', message: 'Terjadi kesalahan server.' });
   }
 });
 

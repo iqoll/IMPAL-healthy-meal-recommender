@@ -1,4 +1,4 @@
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { Text } from '@/shared/AppText';
 import { shadows } from '@/styles/global';
 
@@ -11,12 +11,21 @@ interface LoginFooterProps {
 export default function LoginFooter({ onLoginPress, isLoading, onSignUpPress }: LoginFooterProps) {
   return (
     <View style={styles.footerContainer}>
+      {/* Saat request login berjalan: spinner, dan tombol tidak bisa ditekan lagi */}
       <TouchableOpacity
-        style={styles.loginButton}
+        style={[styles.loginButton, isLoading && styles.loginButtonDisabled]}
         onPress={onLoginPress}
+        disabled={isLoading}
         activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Log In"
+        accessibilityState={{ disabled: isLoading, busy: isLoading }}
       >
-        <Text style={styles.loginButtonText}>Log In</Text>
+        {isLoading ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Text style={styles.loginButtonText}>Log In</Text>
+        )}
       </TouchableOpacity>
 
       {/* Footer Sign Up */}
@@ -43,6 +52,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...shadows.md,
     marginBottom: 20,
+  },
+  loginButtonDisabled: {
+    opacity: 0.7,
   },
   loginButtonText: {
     fontFamily: 'Jakarta-SemiBold',

@@ -17,7 +17,7 @@ Nyalakan dulu tiga hal ini:
 | Server API | `cd server && npm run dev`, dengan `EMAIL_FOLDER` (lihat di bawah) | http://localhost:5000 |
 | Aplikasi web | `cd client && npx expo start --web` | http://localhost:8081 |
 
-**Email OTP.** Fitur `auth` dan `otp` membaca kode OTP dari email. Karena itu server harus menulis email ke folder, bukan mengirimnya: isi `EMAIL_FOLDER` di `server/.env` (misalnya `EMAIL_FOLDER=../client/e2e/hasil/email`, dihitung dari folder `server/`), atau nyalakan server dengan `EMAIL_FOLDER=... npm run dev`. Skrip uji otomatis membaca folder yang sama dari `server/.env`. Kalau diatur lewat variabel lingkungan, atur juga saat menjalankan skrip uji. Fitur lain tidak butuh ini, karena akun ujinya langsung ditandai terverifikasi di database.
+**Email OTP.** Fitur `auth`, `otp`, `lupa`, dan `perangkat` membaca kode OTP dari email. Karena itu server harus menulis email ke folder, bukan mengirimnya: isi `EMAIL_FOLDER` di `server/.env` (misalnya `EMAIL_FOLDER=../client/e2e/hasil/email`, dihitung dari folder `server/`), atau nyalakan server dengan `EMAIL_FOLDER=... npm run dev`. Skrip uji otomatis membaca folder yang sama dari `server/.env`. Kalau diatur lewat variabel lingkungan, atur juga saat menjalankan skrip uji. Fitur lain tidak butuh ini, karena akun ujinya langsung ditandai terverifikasi dan diberi perangkat tepercaya di database (jadi login tidak meminta kode).
 
 Lalu, dari folder `client/`:
 
@@ -34,6 +34,8 @@ npm run e2e -- meals --docs    # screenshot langsung menimpa docs/screenshots
 |---|---|---|
 | `auth` | DUPL-01 | Registrasi, kode OTP di layar, login (butuh `EMAIL_FOLDER`) |
 | `otp` | DUPL-01 no. 15–33 | Kirim ulang & kedaluwarsa kode OTP, batas salah, aturan password, batas login gagal (butuh `EMAIL_FOLDER`) |
+| `lupa` | DUPL-01 no. 34–50 | Tombol Log In (loading, tidak dobel), Forgot Password dengan kode OTP (butuh `EMAIL_FOLDER`) |
+| `perangkat` | DUPL-01 no. 51–60 | Kode OTP login dari perangkat baru, perangkat diingat 30 hari, dicabut saat reset password (butuh `EMAIL_FOLDER`) |
 | `navigasi` | DUPL-10 | Lonceng (Notification), profil, Feedback, tab |
 | `profil` | DUPL-11 | Personal Details: Age, Gender, Diet Goal, Activity Level (validasi, simpan, muat ulang, kosongkan) |
 | `meals` | DUPL-03, 04, 06 | Catat, edit, hapus makanan; riwayat per tanggal & Calendar |
