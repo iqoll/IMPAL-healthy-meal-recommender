@@ -11,6 +11,7 @@ Semua screenshot diambil pada 25 Desember 2026 pukul 10.18–10.36 WIB, dengan c
 - Pengecualian lain: `DUPL-07_19`, `DUPL-07_23`, `DUPL-07_24`, dan `DUPL-07_24b` diambil 1 Januari 2027 pukul 14.54–15.00 WIB, pada kode yang kemudian di-commit sebagai `98a957a` (target kalori otomatis).
 - Pengecualian lain: `DUPL-01_02`, `DUPL-01_03`, dan sembilan screenshot DUPL-01 baru (`_12` sampai `_30`) diambil 1 Januari 2027 pukul 16.47–16.49 WIB pada kode `c4aff35` (OTP verifikasi email, aturan password, batas login gagal). Tujuh screenshot DUPL-01 lainnya juga diambil ulang saat itu, dan hasilnya sama persis dengan screenshot 25 Des.
 - Pengecualian lain: dua belas screenshot DUPL-01 baru (`_34`, `_36` sampai `_41`, dan `_51` sampai `_55`) diambil 1 Januari 2027 pukul 19.08–19.12 WIB pada kode `561c54c` (tombol Log In, Forgot Password, OTP login perangkat baru). Screenshot DUPL-01 lama juga diambil ulang saat itu. Tampilannya sama; hanya angka hitung mundur di `_02`, `_17`, `_18`, dan `_19` yang berbeda, jadi file lama tidak diganti.
+- Pengecualian lain: sebelas screenshot DUPL-12 (onboarding) diambil 2 Januari 2027 pukul 05.53–05.54 WIB pada kode `fce53fc` (hasil merge onboarding dan lupa password). `DUPL-01_02` dan `DUPL-01_27b` diganti lagi pada uji yang sama (05.51–05.53), karena setelah Sign Up aplikasi kini pindah ke Login.
 
 Detail butir uji ada di [../log-uji.md](../log-uji.md).
 
@@ -21,7 +22,7 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | Nama File | Butir Uji | Keterangan |
 |---|---|---|
 | DUPL-01_01.png | DUPL-01 no. 1 | Aplikasi dibuka tanpa sesi login: halaman Login "Welcome back" tampil |
-| DUPL-01_02.png | DUPL-01 no. 2 | Setelah Sign Up berhasil: halaman "Verify Your Email" untuk `tes-login-1@example.com`, enam kotak kode kosong, "Code expires in 9:58", "Resend in 0:58" |
+| DUPL-01_02.png | DUPL-01 no. 2 | Setelah Sign Up berhasil (2 Jan 2027): halaman Login "Welcome back" dengan email `tes-login-1@example.com` sudah terisi. Dialog "Registrasi Berhasil" muncul sebelumnya, tetapi tidak digambar ulang di screenshot ini |
 | DUPL-01_03.png | DUPL-01 no. 3 | Setelah "Back to Log In" di halaman kode: kolom email di Login sudah terisi `tes-login-1@example.com` (kolom sedang difokuskan) |
 | DUPL-01_04.png | DUPL-01 no. 4 | Login berhasil: Home dengan sapaan nama "Tes Login" |
 | DUPL-01_05.png | DUPL-01 no. 5 | Setelah halaman dimuat ulang: Home tetap tampil tanpa login ulang |
@@ -36,7 +37,7 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-01_18.png | DUPL-01 no. 18 | Setelah Resend Code: kotak hijau "Kode baru sudah dikirim ke email kamu.", "Code expires in 10:00", "Resend in 1:00" |
 | DUPL-01_19.png | DUPL-01 no. 19 | Kode kedaluwarsa: "Code expired. Request a new code below." dan kotak merah "Kode sudah kedaluwarsa. Minta kode baru." |
 | DUPL-01_27.png | DUPL-01 no. 27 | Register dengan password "password#123": pesan merah "Password harus mengandung huruf besar." di bawah kolom Password |
-| DUPL-01_27b.png | DUPL-01 no. 27 | Setelah password diganti "Password#123": halaman "Verify Your Email" untuk `tes-pw-3@example.com` |
+| DUPL-01_27b.png | DUPL-01 no. 27 | Setelah password diganti "Password#123" (2 Jan 2027): halaman Login "Welcome back" dengan email `tes-pw-3@example.com` sudah terisi |
 | DUPL-01_30.png | DUPL-01 no. 30 | Login dengan password benar saat terkunci: "Login Dikunci / Terlalu banyak percobaan login yang gagal. Coba lagi dalam 15 menit." **(dialog digambar ulang)** |
 | DUPL-01_34.png | DUPL-01 no. 34 | Tombol Log In diketuk 3 kali dengan password benar: selama request berjalan, tombol berwarna abu-abu gelap dan berisi spinner, tanpa teks "Log In" |
 | DUPL-01_36.png | DUPL-01 no. 36 | Setelah "Forgot password?": halaman "Forgot Password", kolom Email Address sudah terisi `tes-reset-1@example.com` |
@@ -146,5 +147,16 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-11_04.png | DUPL-11 no. 4 | Setelah Age 25, Gender Female, Diet Goal "Turun berat", dan Activity Level Medium disimpan: tampil "25 yrs", "Female", "Turun berat", "Medium" |
 | DUPL-11_05.png | DUPL-11 no. 5 | Setelah halaman dimuat ulang: keempat nilai tetap |
 | DUPL-11_09.png | DUPL-11 no. 9 | Age dan Diet Goal dikosongkan, pilihan Gender (Male) dan Activity Level dibatalkan, lalu disimpan: keempatnya kembali "-" |
+| DUPL-12_01a.png | DUPL-12 no. 1 | Setelah kode OTP benar: splash berisi logo MASEH saja, tanpa tombol |
+| DUPL-12_01.png | DUPL-12 no. 1 | Langkah pertama onboarding "Tell me about yourself!": kolom Birthday, Height, Weight kosong, tombol Skip, tanpa Back |
+| DUPL-12_02.png | DUPL-12 no. 2 | Next dengan isian kosong: pesan merah "Enter a valid date (DD/MM/YYYY)", "Must be 50–250 cm", "Must be 20–300 kg" |
+| DUPL-12_04.png | DUPL-12 no. 4 | Isian benar: "28/05/1996", "178 cm", "60,5 kg" |
+| DUPL-12_05.png | DUPL-12 no. 5 | Langkah tujuan "What's your main goal?" setelah "Lose Weight" dipilih |
+| DUPL-12_07.png | DUPL-12 no. 7 | Langkah gender dengan Male terpilih, sebelum Next diketuk saat server tidak bisa dihubungi (dialog gagal tidak digambar ulang) |
+| DUPL-12_08.png | DUPL-12 no. 8 | Target kalori: "1.899 kcal / day", Main goal "Lose Weight" |
+| DUPL-12_09.png | DUPL-12 no. 9 | Layar terakhir "Healthy Meals, Made Easy" dengan tombol Start Now |
+| DUPL-12_10.png | DUPL-12 no. 10 | Semua langkah dilewati: target bawaan "2.000 kcal / day" dengan keterangan "This is the standard target. …" |
+| DUPL-12_12a.png | DUPL-12 no. 12 | Layar 360×640, langkah tujuan: keempat kartu terlihat di atas tombol Next (masih pucat karena belum ada pilihan) |
+| DUPL-12_12b.png | DUPL-12 no. 12 | Layar 360×640: layar Start Now tampil utuh |
 
 Butir yang diuji lewat API (kolom Screenshot "– (uji API)" di log) tidak punya screenshot karena tidak ada tampilan layarnya.
