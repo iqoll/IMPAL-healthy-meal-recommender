@@ -15,6 +15,7 @@ Semua screenshot diambil pada 25 Desember 2026 pukul 10.18–10.36 WIB, dengan c
 - Pengecualian lain: enam screenshot DUPL-13 (Send Feedback) diambil 2 Januari 2027 pukul 17.30–17.31 WIB pada kode `36156ae` (branch `feat/feedback`; file kodenya terakhir diubah 17.29, sebelum screenshot diambil). `DUPL-13_02` dan `DUPL-13_05` diganti pukul 18.10 pada kode yang sama, setelah skrip uji diubah supaya dialog sukses digambar ulang.
 - Pengecualian lain: `DUPL-10_03` diganti 2 Januari 2027 pukul 18.22 WIB pada kode `main` `c721c36` (setelah `weight-update` dan `feat/feedback` digabung). Screenshot 25 Des menangkap layar "Bundling… app/feedback.tsx", yaitu sebelum halaman Feedback selesai dimuat. Screenshot lain juga diambil ulang pada uji itu (18.18–18.28), tetapi tidak diganti. Yang berbeda hanya tanggal, angka kode OTP, hitung mundur, posisi spinner, atau hal yang ditambahkan sesudah screenshot lama diambil: baris Gender di `DUPL-07_05`, dan petunjuk di kolom Calories Goal di `DUPL-11_02` dan `DUPL-11_03`.
 - Pengecualian lain: 14 screenshot DUPL-12 baru (`_07a`, `_12c`, `_12d`, `_13`, dan sepuluh `_16_…`) diambil 2 Januari 2027 pukul 22.17–22.20 WIB pada kode `main` `51a6732` (setelah `feat/onboarding-preferences` digabung). Pada uji yang sama, `DUPL-12_01`, `_02`, `_04`, `_05`, `_07`, `_08`, `_10`, dan `_12a` diganti, karena garis langkah di atas layar kini enam bagian dan `DUPL-12_07` pindah ke langkah alergi. `DUPL-12_01a`, `_09`, dan `_12b` sama persis dengan uji pagi.
+- Pengecualian lain: enam screenshot DUPL-14 (Notifikasi) diambil 2 Januari 2027 pada kode yang kemudian di-commit sebagai `6d5d6a3` (perbaikan bug notifikasi): `_21`, `_22`, dan `_24` pukul 23.33 WIB, `_07`, `_11`, dan `_15` pukul 23.49 WIB. `DUPL-10_01` dan `DUPL-10_01b` diganti pukul 23.43 WIB pada kode yang sama, karena halaman Notification sekarang berisi notifikasi. Screenshot fitur lain yang menampilkan header tidak diganti, jadi belum menampilkan titik oranye di ikon lonceng (tanda ada notifikasi yang belum dibaca).
 
 Detail butir uji ada di [../log-uji.md](../log-uji.md).
 
@@ -138,8 +139,8 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-09_02.png | DUPL-09 no. 2 | Setelah Delete → OK: "Tes Bayam" hilang dari daftar |
 | DUPL-09_03.png | DUPL-09 no. 3 | Baris "Tes Bayam" digeser ke kiri: tombol Edit dan Delete muncul |
 | DUPL-09_04.png | DUPL-09 no. 4 | Simpan tanpa kategori: pesan "Choose a category", bahan tidak tersimpan |
-| DUPL-10_01.png | DUPL-10 no. 1 | Ikon lonceng: halaman Notification, chip All aktif (oranye), "No notifications yet" |
-| DUPL-10_01b.png | DUPL-10 no. 1 | Chip Meals diketuk: Meals aktif, All tidak, "No meals notifications yet" |
+| DUPL-10_01.png | DUPL-10 no. 1 | Ikon lonceng: halaman Notification, chip All aktif (oranye), berisi tiga notifikasi hari ini yang belum dibaca |
+| DUPL-10_01b.png | DUPL-10 no. 1 | Chip Meals diketuk: Meals aktif, All tidak, hanya "Dinner picks are ready" yang tampil |
 | DUPL-10_02.png | DUPL-10 no. 2 | Ikon profil: halaman Profile dengan menu Personal Details |
 | DUPL-10_03.png | DUPL-10 no. 3 | Menu Feedback di Profile: halaman Send Feedback (`/feedback`) dengan kolom teks kosong dan tombol "Send feedback" yang masih nonaktif (diambil 2 Jan 2027) |
 | DUPL-10_04.png | DUPL-10 no. 4 | Tab Health: bagian Hydration tampil |
@@ -181,5 +182,11 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-13_03.png | DUPL-13 no. 3 | Setelah double click saat request diperlambat: tombol berisi spinner, pesan "Tes feedback: double click." masih tampil |
 | DUPL-13_04.png | DUPL-13 no. 4 | Server mati: "Gagal mengirim / Feedback belum terkirim. Gagal terhubung ke server. Pastikan backend aktif.", teks di kolom tetap ada **(dialog digambar ulang)** |
 | DUPL-13_05.png | DUPL-13 no. 5 | Setelah server bisa dihubungi lagi dan teks yang sama dikirim ulang: "Terima kasih! / Feedback kamu sudah terkirim." di atas halaman Profile **(dialog digambar ulang)** |
+| DUPL-14_07.png | DUPL-14 no. 7 | Halaman Notification dengan kelompok Today (makan malam, minum, makan siang, "Bayam expires tomorrow") dan Yesterday; titik oranye menandai yang belum dibaca |
+| DUPL-14_11.png | DUPL-14 no. 11 | Setelah kartu "Bayam expires tomorrow" diketuk: titik oranye di kartu itu hilang, kartu lain tetap |
+| DUPL-14_15.png | DUPL-14 no. 15 | Setelah bahan Bayam dihapus di Home: pengingat Bayam tidak ada lagi. Kartu minum hari ini juga tidak ada karena sudah dihapus di no. 13 |
+| DUPL-14_21.png | DUPL-14 no. 21 | Home akun "Tes Notif Tiga" dengan titik oranye di ikon lonceng |
+| DUPL-14_22.png | DUPL-14 no. 22 | Halaman Notification saat server tidak bisa dihubungi: "Gagal terhubung ke server. Pastikan backend aktif." dan tombol "Try again" |
+| DUPL-14_24.png | DUPL-14 no. 24 | Profile setelah dimuat ulang: switch Notifications tetap mati |
 
 Butir yang diuji lewat API (kolom Screenshot "– (uji API)" di log) tidak punya screenshot karena tidak ada tampilan layarnya.
