@@ -2,6 +2,7 @@ import { View, Image, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, shadows } from '@/styles/global';
+import { useUnreadNotificationCount } from '@/services/notifications';
 import MASEH from '@/assets/images/MASEH.png';
 
 interface MainHeaderProps {
@@ -14,6 +15,7 @@ export default function MainHeader({
   onNotificationPress,
 }: MainHeaderProps) {
   const insets = useSafeAreaInsets();
+  const unreadCount = useUnreadNotificationCount();
 
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) + 8 }]}>
@@ -42,6 +44,7 @@ export default function MainHeader({
         activeOpacity={0.7}
       >
         <Ionicons name="notifications-outline" size={20} color="#1E293B" />
+        {unreadCount > 0 ? <View style={styles.unreadBadge} /> : null}
       </TouchableOpacity>
     </View>
   );
@@ -74,5 +77,16 @@ const styles = StyleSheet.create({
   logo: {
     width: 70,
     height: 40,
+  },
+  unreadBadge: {
+    position: 'absolute',
+    top: 9,
+    right: 10,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.primary,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
   },
 });

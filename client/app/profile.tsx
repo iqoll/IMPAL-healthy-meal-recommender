@@ -12,6 +12,7 @@ import ProfileAvatar from '@/components/profile/ProfileAvatar';
 import ProfileMenuItem from '@/components/profile/ProfileMenuItem';
 import { apiRequest } from '@/services/api';
 import { clearSession, getCurrentUser, updateSessionUser, SessionUser } from '@/services/session';
+import { getNotificationsEnabled, setNotificationsEnabled } from '@/services/deviceNotifications';
 import { confirmAction, showError, showMessage } from '@/utils/confirm';
 
 interface ProfileScreenState {
@@ -72,7 +73,16 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
     this.mounted = true;
     this.loadPersonalDetails();
     this.loadFoodPreferences();
+    this.loadNotificationPreference();
   }
+
+  loadNotificationPreference = async () => {
+    const enabled = await getNotificationsEnabled();
+    if (!this.mounted) return;
+    const { user } = this.state;
+    user.updateNotifications(enabled);
+    this.setState({ user });
+  };
 
   componentWillUnmount() {
     this.mounted = false;
@@ -174,10 +184,11 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
     router.push('/feedback');
   };
 
-  handleToggleNotifications = (newValue: boolean) => {
+  handleToggleNotifications = async (newValue: boolean) => {
     const { user } = this.state;
     user.updateNotifications(newValue);
     this.setState({ user });
+    await setNotificationsEnabled(newValue);
   };
 
   // Setelah sesi dihapus, app/_layout.tsx otomatis membuka halaman login

@@ -21,6 +21,7 @@ const FITUR = {
   otomatis: { dupl: ['DUPL-07'], ket: 'Target kalori otomatis dari profil (DUPL-07 no. 20-28)' },
   ai: { dupl: ['DUPL-05'], ket: 'Rekomendasi AI -> Daily Meals, + DUPL-07 no. 12 dan 19 (memakai AI sungguhan)' },
   ingredients: { dupl: ['DUPL-09'], ket: 'Bahan makanan' },
+  notifikasi: { dupl: ['DUPL-14'], ket: 'Notifikasi: pengingat makan, minum air, kedaluwarsa, filter & tandai dibaca' },
   whitebox: { dupl: [], ket: '15 jalur independen validasiLog() lewat API' },
 };
 

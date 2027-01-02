@@ -12,6 +12,8 @@ import EditCaloriesSheet, { NutritionTargets } from '@/shared/EditCaloriesSheet'
 import WeightEntry from '@/models/WeightEntry';
 import Ingredient from '@/models/Ingredient';
 import { deleteIngredient, fetchIngredients, saveIngredient } from '@/services/ingredients';
+import { scheduleIngredientExpiryReminder } from '@/services/deviceNotifications';
+import { refreshUnreadNotificationCount } from '@/services/notifications';
 import { DayMeals, fetchDayMeals, saveDailyGoal, sumMeals } from '@/services/meals';
 import { fetchWeights, saveWeight, WeightData } from '@/services/weight';
 import { toDateKey } from '@/utils/date';
@@ -33,6 +35,7 @@ export default function HomeScreen() {
     useCallback(() => {
       fetchDayMeals(new Date()).then(setToday).catch(() => {});
       fetchWeights().then(setWeights).catch(() => {});
+      refreshUnreadNotificationCount().catch(() => {});
     }, []),
   );
 
@@ -94,6 +97,10 @@ export default function HomeScreen() {
       setIngredients((prev) =>
         isNew ? [saved, ...prev] : prev.map((item) => (item.id === saved.id ? saved : item)),
       );
+      if (saved.expiryDate) {
+        scheduleIngredientExpiryReminder(saved.id, saved.name, saved.expiryDate).catch(() => {});
+      }
+      refreshUnreadNotificationCount().catch(() => {});
     } catch (error) {
       showError('Gagal menyimpan', error instanceof Error ? error.message : String(error));
       throw error;
