@@ -12,7 +12,7 @@ import EditCaloriesSheet, { NutritionTargets } from '@/shared/EditCaloriesSheet'
 import WeightEntry from '@/models/WeightEntry';
 import Ingredient from '@/models/Ingredient';
 import { deleteIngredient, fetchIngredients, saveIngredient } from '@/services/ingredients';
-import { scheduleIngredientExpiryReminder } from '@/services/deviceNotifications';
+import { cancelIngredientExpiryReminder, scheduleIngredientExpiryReminder } from '@/services/deviceNotifications';
 import { refreshUnreadNotificationCount } from '@/services/notifications';
 import { DayMeals, fetchDayMeals, saveDailyGoal, sumMeals } from '@/services/meals';
 import { fetchWeights, saveWeight, WeightData } from '@/services/weight';
@@ -97,9 +97,7 @@ export default function HomeScreen() {
       setIngredients((prev) =>
         isNew ? [saved, ...prev] : prev.map((item) => (item.id === saved.id ? saved : item)),
       );
-      if (saved.expiryDate) {
-        scheduleIngredientExpiryReminder(saved.id, saved.name, saved.expiryDate).catch(() => {});
-      }
+      scheduleIngredientExpiryReminder(saved.id, saved.name, saved.expiryDate).catch(() => {});
       refreshUnreadNotificationCount().catch(() => {});
     } catch (error) {
       showError('Gagal menyimpan', error instanceof Error ? error.message : String(error));
@@ -111,6 +109,8 @@ export default function HomeScreen() {
     try {
       await deleteIngredient(id);
       setIngredients((prev) => prev.filter((item) => item.id !== id));
+      cancelIngredientExpiryReminder(id).catch(() => {});
+      refreshUnreadNotificationCount().catch(() => {});
     } catch (error) {
       showError('Gagal menghapus', error instanceof Error ? error.message : String(error));
       throw error;

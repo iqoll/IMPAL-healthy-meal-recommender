@@ -5,12 +5,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { loadSession, useSession } from '@/services/session';
 import {
+  cancelAllDeviceReminders,
   configureNotificationHandler,
   initializeDeviceNotifications,
   isNativeNotificationSupported,
   resolveNotificationRoute,
   syncContextualDeviceNotifications,
 } from '@/services/deviceNotifications';
+import { restoreIngredientReminders } from '@/services/ingredients';
 import { fetchNotifications, setUnreadNotificationCount } from '@/services/notifications';
 import AppSplash, { SPLASH_DURATION } from '@/components/AppSplash';
 import {
@@ -44,20 +46,30 @@ export default function RootLayout() {
     loadSession();
   }, []);
 
-  // Inisialisasi notifikasi HP (jadwal pengingat harian) & sinkronkan notifikasi terbaru saat sudah login
+  // Inisialisasi notifikasi HP (jadwal pengingat harian & bahan) lalu sinkronkan notifikasi terbaru
+  // saat sudah login. Saat logout semua jadwal dibatalkan, supaya pengingat tidak berbunyi lagi.
   useEffect(() => {
+    if (!sessionLoaded) return;
     if (!session || session.needsOnboarding) {
       setUnreadNotificationCount(0);
+      if (!session) cancelAllDeviceReminders().catch(() => {});
       return;
     }
 
-    initializeDeviceNotifications().catch(() => {});
-    fetchNotifications('all')
-      .then(({ notifications, unreadCount }) =>
-        syncContextualDeviceNotifications(notifications, unreadCount),
-      )
-      .catch(() => {});
-  }, [session]);
+    let active = true;
+    // Diambil lebih dulu, supaya titik di lonceng tidak menunggu izin notifikasi HP
+    const latest = fetchNotifications('all').catch(() => null);
+    const syncDevice = async () => {
+      await initializeDeviceNotifications().catch(() => {});
+      await restoreIngredientReminders().catch(() => {});
+      const result = await latest;
+      if (active && result) await syncContextualDeviceNotifications(result.notifications, result.unreadCount);
+    };
+    syncDevice().catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [sessionLoaded, session]);
 
   // Saat pengguna menekan banner notifikasi di HP, buka halaman tujuan
   useEffect(() => {

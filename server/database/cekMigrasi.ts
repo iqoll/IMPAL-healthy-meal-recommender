@@ -18,6 +18,7 @@ const KOLOM_WAJIB = [
   { file: '005-perangkat.sql', tabel: 'perangkat_tepercaya', kolom: 'token_hash' },
   { file: '006-feedback.sql', tabel: 'feedback', kolom: 'rating' },
   { file: '007-notifikasi.sql', tabel: 'notifikasi', kolom: 'sudah_dibaca' },
+  { file: '008-notifikasi-dihapus.sql', tabel: 'notifikasi', kolom: 'dihapus_pada' },
 ];
 
 export async function cekMigrasi() {

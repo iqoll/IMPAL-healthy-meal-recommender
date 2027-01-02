@@ -1,5 +1,6 @@
 // DUPL-14 Notifikasi: API sinkronisasi (water, meals, food expiry), filter (All/Meals/Water/Reminders),
-// pengelompokan Today & Yesterday, dan tandai dibaca (akun sementara tes-notif-1)
+// pengelompokan Today & Yesterday, tandai dibaca, hapus notifikasi, dan pengingat bahan yang
+// diubah / dihapus (akun sementara tes-notif-1)
 module.exports = async (h) => {
   const sesi = await h.akunBaru('tes-notif-1@example.com', 'Tes Notifikasi');
   const token = sesi.token;
@@ -182,6 +183,89 @@ module.exports = async (h) => {
     readAllRes.status === 200 && readAllRes.json?.unreadCount === 0,
     `unreadCount=${readAllRes.json?.unreadCount}`,
   );
+
+  // 11. Notifikasi otomatis yang dihapus tidak dibuat lagi saat sinkronisasi berikutnya
+  const daftar = async () =>
+    (await h.api('GET', `/api/notifications?date=${todayKey}&hour=12`, undefined, token)).json?.notifications || [];
+  const air = (await daftar()).find((n) => n.key === `water:${todayKey}`);
+  const hapus1 = await h.api('DELETE', `/api/notifications/${air?.id}`, undefined, token);
+  const airLagi = (await daftar()).filter((n) => n.key === `water:${todayKey}`);
+  const hapus2 = await h.api('DELETE', `/api/notifications/${air?.id}`, undefined, token);
+  const baca2 = await h.api('PATCH', `/api/notifications/${air?.id}/read`, {}, token);
+  h.ok(
+    'NOTIF-13',
+    'notifikasi otomatis yang dihapus tidak muncul lagi; hapus / tandai dibaca sesudahnya -> 404',
+    hapus1.status === 200 && airLagi.length === 0 && hapus2.status === 404 && baca2.status === 404,
+    `hapus=${hapus1.status} muncul lagi=${airLagi.length} hapus ulang=${hapus2.status} baca=${baca2.status}`,
+  );
+
+  // 12. Tanggal kedaluwarsa diubah (besok -> hari ini): pengingat lama diganti, bukan ditambah
+  const putRes = await h.api(
+    'PUT',
+    `/api/ingredients/${ingRes.json?.ingredient?.id}`,
+    { name: 'Bayam', category: 'Veggies', quantity: 2, unit: 'kg', expiryDate: todayKey },
+    token,
+  );
+  const judulBayam = (await daftar()).filter((n) => n.title.startsWith('Bayam')).map((n) => n.title);
+  h.ok(
+    'NOTIF-14',
+    'tanggal kedaluwarsa diubah -> hanya pengingat tanggal baru yang tampil',
+    putRes.status === 200 && judulBayam.length === 1 && judulBayam[0] === 'Bayam expires today',
+    `put=${putRes.status} ${judulBayam.join(', ')}`,
+  );
+
+  // 13. Bahan dihapus lewat Home -> pengingatnya hilang dari halaman Notification dan titik di lonceng ikut hilang
+  const titikLonceng = () =>
+    p.evaluate(
+      () =>
+        [...document.querySelectorAll('div')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return (
+            Math.round(r.width) === 8 && Math.round(r.height) === 8 && r.y < 110 && r.x > 300 &&
+            getComputedStyle(e).backgroundColor === 'rgb(255, 100, 24)'
+          );
+        }).length,
+    );
+  // Sisakan pengingat Bayam sebagai satu-satunya yang belum dibaca. Pengingat catat makan disiapkan di sini,
+  // karena server baru membuatnya setelah tidak ada bahan yang hampir kedaluwarsa.
+  await h.api('GET', `/api/notifications?date=${todayKey}&hour=${new Date().getHours()}`, undefined, token);
+  h.db(`
+    INSERT INTO notifikasi (id_pengguna, kunci_unik, kategori, judul, pesan)
+    VALUES (${sesi.user.id}, 'reminder:log-meal:${todayKey}', 'reminders', 'Don''t forget to log your meals', '-')
+  `);
+  h.db(`UPDATE notifikasi SET sudah_dibaca = 1 WHERE id_pengguna = ${sesi.user.id} AND kunci_unik NOT LIKE 'expiry:%'`);
+  await p.goto(h.APP + '/');
+  await T('Log Ingredients').waitFor({ timeout: 60000 });
+  await wait(2000);
+  const titikSebelum = await titikLonceng();
+  await T('Log Ingredients').click();
+  const baris = p.locator('[role=button]', { hasText: 'Bayam' });
+  await baris.waitFor({ timeout: 30000 });
+  await wait(900);
+  const r = await baris.boundingBox();
+  const y = r.y + r.height / 2;
+  await p.mouse.move(r.x + 250, y);
+  await p.mouse.down();
+  await p.mouse.move(r.x + 150, y, { steps: 8 });
+  await p.mouse.up();
+  await wait(600);
+  await p.mouse.click(r.x + r.width - 20, y);
+  await wait(2000);
+  const titikSesudah = await titikLonceng();
+  await p.goto(h.APP + '/notification');
+  await T('Lunch picks are ready').first().waitFor({ timeout: 60000 });
+  await wait(800);
+  const bodyHapus = await s.body();
+  const sisaDb = h.db(
+    `SELECT COUNT(*) AS n FROM notifikasi WHERE id_pengguna = ${sesi.user.id} AND kunci_unik LIKE 'expiry:%'`,
+  )[0].n;
+  h.ok(
+    'NOTIF-15',
+    'bahan dihapus -> pengingat kedaluwarsanya dan titik di lonceng ikut hilang',
+    titikSebelum === 1 && titikSesudah === 0 && !bodyHapus.includes('Bayam expires') && Number(sisaDb) === 0,
+    `titik ${titikSebelum} -> ${titikSesudah}, sisa di DB ${sisaDb}`,
+  );
+  await s.shot('NOTIF-03-bahan-dihapus');
 
   await s.b.close();
 };

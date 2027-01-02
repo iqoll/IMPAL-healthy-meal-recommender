@@ -5,7 +5,7 @@
 //   - Reminders : bahan makanan hampir/baru kedaluwarsa (bahan_makanan) & pengingat catat makan
 //
 // Menggunakan kunci_unik per pengguna agar tidak membuat duplikat saat halaman dibuka ulang,
-// dan tidak menimpa status sudah_dibaca atau waktu dibuat_pada yang sudah ada.
+// dan tidak menimpa status sudah_dibaca, dibuat_pada, atau dihapus_pada yang sudah ada.
 
 import { RowDataPacket } from 'mysql2';
 import pool from '../database/connection';
@@ -211,12 +211,30 @@ export function susunDraftNotifikasi(params: {
   return drafts;
 }
 
+// Hapus pengingat kedaluwarsa yang bahannya sudah dihapus atau tanggalnya sudah diubah.
+// Dicari dulu baru dihapus per id, supaya request yang bersamaan tidak saling mengunci tabel.
+async function hapusPengingatTanpaBahan(userId: number): Promise<void> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT n.id_notifikasi
+       FROM notifikasi n
+       LEFT JOIN bahan_makanan b
+         ON b.id_pengguna = n.id_pengguna
+        AND n.kunci_unik = CONCAT('expiry:', b.id_bahan, ':', DATE_FORMAT(b.tgl_kadaluarsa, '%Y-%m-%d'))
+      WHERE n.id_pengguna = ? AND n.kunci_unik LIKE 'expiry:%' AND b.id_bahan IS NULL`,
+    [userId],
+  );
+  if (rows.length === 0) return;
+  await pool.query('DELETE FROM notifikasi WHERE id_notifikasi IN (?)', [rows.map((r) => r.id_notifikasi)]);
+}
+
 // Sinkronkan notifikasi otomatis ke database untuk pengguna ini pada tanggal & jam lokal tertentu
 export async function sinkronkanNotifikasi(
   userId: number,
   tanggal: string,
   jamLokal: number,
 ): Promise<void> {
+  await hapusPengingatTanpaBahan(userId);
+
   const [airRows, targetMl, mealRows, goal, bahanRows] = await Promise.all([
     pool.query<RowDataPacket[]>(
       'SELECT COALESCE(SUM(jumlah_ml), 0) AS total FROM log_asupan_air WHERE id_pengguna = ? AND tanggal = ?',

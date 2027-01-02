@@ -13,6 +13,7 @@ import ProfileMenuItem from '@/components/profile/ProfileMenuItem';
 import { apiRequest } from '@/services/api';
 import { clearSession, getCurrentUser, updateSessionUser, SessionUser } from '@/services/session';
 import { getNotificationsEnabled, setNotificationsEnabled } from '@/services/deviceNotifications';
+import { restoreIngredientReminders } from '@/services/ingredients';
 import { confirmAction, showError, showMessage } from '@/utils/confirm';
 
 interface ProfileScreenState {
@@ -189,6 +190,7 @@ export default class ProfileScreen extends Component<{}, ProfileScreenState> {
     user.updateNotifications(newValue);
     this.setState({ user });
     await setNotificationsEnabled(newValue);
+    if (newValue) restoreIngredientReminders().catch(() => {});
   };
 
   // Setelah sesi dihapus, app/_layout.tsx otomatis membuka halaman login
