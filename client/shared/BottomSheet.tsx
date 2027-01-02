@@ -6,7 +6,7 @@
 //   <BottomSheet visible={show} onClose={() => setShow(false)}>
 //     ...isi pop up...
 //   </BottomSheet>
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Keyboard,
@@ -14,8 +14,10 @@ import {
   Modal,
   PanResponder,
   Pressable,
+  StyleProp,
   StyleSheet,
   View,
+  ViewStyle,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,10 +26,14 @@ interface BottomSheetProps {
   visible: boolean;
   onClose: () => void;
   children: ReactNode;
-  heightRatio?: number;      // Tinggi sheet relatif terhadap layar (default 95%)
-  closeThreshold?: number;   // Jarak swipe (rasio tinggi sheet) agar sheet tertutup
-  onBackPress?: () => void;  // Tombol back Android (default: sama dengan onClose)
-  swipeArea?: 'sheet' | 'handle'; // 'handle' jika isi sheet bisa di-scroll, agar gesture tidak berebut
+  heightRatio?: number | 'auto';          // Tinggi sheet relatif terhadap layar (default 95%), atau 'auto' mengikuti isi
+  closeThreshold?: number;                // Jarak swipe (rasio tinggi sheet) agar sheet tertutup
+  onBackPress?: () => void;               // Tombol back Android (default: sama dengan onClose)
+  swipeArea?: 'sheet' | 'handle';         // 'handle' jika isi sheet bisa di-scroll, agar gesture tidak berebut
+  dismissible?: boolean;                  // false saat sedang menyimpan agar sheet tidak bisa ditutup
+  backdropColor?: string;                 // Warna backdrop (default rgba(0, 0, 0, 0.25))
+  sheetStyle?: StyleProp<ViewStyle>;      // Override style kontainer sheet bila perlu
+  handleAreaStyle?: StyleProp<ViewStyle>; // Override style area drag handle bila perlu
 }
 
 const BACKDROP_COLOR = 'rgba(0, 0, 0, 0.25)';
@@ -41,23 +47,28 @@ export default function BottomSheet({
   closeThreshold = 0.25,
   onBackPress = onClose,
   swipeArea = 'sheet',
+  dismissible = true,
+  backdropColor = BACKDROP_COLOR,
+  sheetStyle,
+  handleAreaStyle,
 }: BottomSheetProps) {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const sheetHeight = windowHeight * heightRatio;
+  const isAutoHeight = heightRatio === 'auto';
+  const sheetHeight = isAutoHeight ? windowHeight : windowHeight * heightRatio;
 
-  const translateY = useRef(new Animated.Value(sheetHeight)).current;
+  const [translateY] = useState(() => new Animated.Value(sheetHeight));
   const [mounted, setMounted] = useState(visible);
+  const [measuredHeight, setMeasuredHeight] = useState(0);
 
-  // Simpan onClose terbaru di ref supaya PanResponder tidak memakai versi lama
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  if (visible && !mounted) {
+    setMounted(true);
+  }
 
   // Buka / tutup dengan animasi
   useEffect(() => {
     if (visible) {
       translateY.setValue(sheetHeight);
-      setMounted(true);
       Animated.spring(translateY, {
         toValue: 0,
         useNativeDriver: true,
@@ -80,15 +91,16 @@ export default function BottomSheet({
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, g) =>
-          g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+          dismissible && g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
         onPanResponderGrant: () => Keyboard.dismiss(),
         onPanResponderMove: (_, g) => {
           translateY.setValue(Math.max(0, g.dy)); // tidak boleh ditarik ke atas
         },
         onPanResponderRelease: (_, g) => {
-          const shouldClose = g.dy > sheetHeight * closeThreshold || g.vy > 0.8;
-          if (shouldClose) {
-            onCloseRef.current();
+          const baseHeight = isAutoHeight ? (measuredHeight || 440) : sheetHeight;
+          const shouldClose = g.dy > baseHeight * closeThreshold || g.vy > 0.8;
+          if (shouldClose && dismissible) {
+            onClose();
           } else {
             Animated.spring(translateY, {
               toValue: 0,
@@ -101,7 +113,7 @@ export default function BottomSheet({
           Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
         },
       }),
-    [sheetHeight, closeThreshold, translateY],
+    [sheetHeight, isAutoHeight, measuredHeight, closeThreshold, dismissible, onClose, translateY],
   );
 
   const backdropOpacity = translateY.interpolate({
@@ -110,35 +122,55 @@ export default function BottomSheet({
     extrapolate: 'clamp',
   });
 
+  const handleBackdropPress = () => {
+    if (dismissible) onClose();
+  };
+
+  const handleRequestClose = () => {
+    if (dismissible) onBackPress();
+  };
+
   return (
     <Modal
       visible={mounted}
       transparent
       animationType="none"
       statusBarTranslucent
-      onRequestClose={onBackPress} // tombol back Android
+      onRequestClose={handleRequestClose} // tombol back Android
     >
       {/* Saat keyboard muncul, sheet memendek dari bawah dan tepi atasnya tetap di tempat */}
       <KeyboardAvoidingView style={styles.root} behavior="padding">
         {/* Area gelap di belakang, tap untuk menutup */}
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]}>
-          <Pressable style={styles.backdrop} onPress={onClose} />
+          <Pressable
+            style={[styles.backdrop, { backgroundColor: backdropColor }]}
+            onPress={handleBackdropPress}
+          />
         </Animated.View>
 
         <Animated.View
+          onLayout={(e) => {
+            if (isAutoHeight) {
+              const nextHeight = e.nativeEvent.layout.height;
+              if (nextHeight !== measuredHeight) setMeasuredHeight(nextHeight);
+            }
+          }}
           style={[
             styles.sheet,
-            {
-              height: sheetHeight,
-              marginTop: windowHeight - sheetHeight,
-              paddingBottom: Math.max(insets.bottom, 16),
-              transform: [{ translateY }],
-            },
+            isAutoHeight
+              ? { paddingBottom: Math.max(insets.bottom, 16) }
+              : {
+                  height: sheetHeight,
+                  marginTop: windowHeight - sheetHeight,
+                  paddingBottom: Math.max(insets.bottom, 16),
+                },
+            sheetStyle,
+            { transform: [{ translateY }] },
           ]}
           {...(swipeArea === 'sheet' ? panResponder.panHandlers : null)}
         >
           <View
-            style={styles.handleArea}
+            style={[styles.handleArea, handleAreaStyle]}
             {...(swipeArea === 'handle' ? panResponder.panHandlers : null)}
           >
             <View style={styles.handle} />

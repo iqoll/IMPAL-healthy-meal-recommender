@@ -1,63 +1,59 @@
-import React, { Component } from 'react';
+import React, { ComponentRef, useCallback, useRef, useState } from 'react';
 import {
-  Animated,
-  Dimensions,
-  Modal,
+  LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  PanResponder,
-  PanResponderInstance,
-  Pressable,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Text as AppText } from '@/shared/AppText';
+import BottomSheet from '@/shared/BottomSheet';
+import { SCREEN_PADDING } from '@/constants/layout';
+import { colors, fonts } from '@/styles/global';
 import WeightEntry from '@/models/WeightEntry';
 import WeekRange from '@/models/WeekRange';
 import { showError } from '@/utils/confirm';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-const COLORS = {
+// Warna lokal khusus sheet ini (token surface & font diambil dari styles/global & _layout.tsx)
+const SHEET_COLORS = {
   orange: '#F76300',
   orangePale: '#FFE5D6',
   chipBg: '#F7F7F7',
   textMain: '#000000',
   textMuted: '#9A9A9A',
   track: '#EBEBEB',
-  backdrop: '#000000',
+  tickMajor: '#CFCFCF',
+  backdrop: 'rgba(0, 0, 0, 0.45)',
 };
 
+// Day picker (scrollable beberapa minggu penuh, 7 hari per minggu)
+const WEEKS_SHOWN = 12;
+const DAY_CHIP_WIDTH = 54;
+const DAY_CHIP_GAP = 8;
+const DAY_ITEM_STEP = DAY_CHIP_WIDTH + DAY_CHIP_GAP;
+
 // Ruler (geser kiri-kanan untuk ubah berat)
-const TICK_WIDTH = 10;                       // jarak antar 0.1 kg
+const TICK_WIDTH = 10; // jarak antar 0.1 kg
 const TOTAL_TICKS =
   Math.round((WeightEntry.MAX_KG - WeightEntry.MIN_KG) / WeightEntry.STEP_KG) + 1;
-const RULER_WIDTH = SCREEN_WIDTH - 40;       // lebar area ruler (padding sheet 20 kiri-kanan)
-const RULER_SIDE_SPACER = RULER_WIDTH / 2;
-
-// Swipe down
-const DISMISS_DISTANCE = 110;
-const DISMISS_VELOCITY = 0.8;
 
 interface UpdateWeightSheetProps {
   visible: boolean;
   initialWeightKg: number;
   /** Berat yang sudah tercatat di tanggal itu (jika ada), ditampilkan saat tanggal dipilih. */
   weightForDate?: (date: Date) => number | undefined;
-  /** Dipanggil setelah sheet selesai animasi tutup (parent set visible=false). */
+  /** Dipanggil untuk menutup sheet (parent set visible=false). */
   onClose: () => void;
   /** Dipanggil saat tombol Update ditekan. Throw error kalau gagal -> sheet tetap terbuka. */
   onSaved: (entry: WeightEntry) => void | Promise<void>;
 }
 
-interface UpdateWeightSheetState {
-  week: WeekRange;
-  selectedDate: Date;
-  weightKg: number;
+interface UpdateWeightContentProps extends Omit<UpdateWeightSheetProps, 'visible'> {
   saving: boolean;
+  onSavingChange: (saving: boolean) => void;
 }
 
 /** Ticks digambar sekali saja (memo) supaya scroll tetap mulus. */
@@ -74,147 +70,106 @@ const Ruler = React.memo(function Ruler() {
   return <View style={styles.rulerRow}>{ticks}</View>;
 });
 
-export default class UpdateWeightSheet extends Component<
-  UpdateWeightSheetProps,
-  UpdateWeightSheetState
-> {
-  private translateY = new Animated.Value(SCREEN_HEIGHT);
-  private panResponder: PanResponderInstance;
-  private rulerRef = React.createRef<React.ElementRef<typeof ScrollView>>();
+function UpdateWeightContent({
+  initialWeightKg,
+  weightForDate,
+  onClose,
+  onSaved,
+  saving,
+  onSavingChange,
+}: UpdateWeightContentProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const rulerWidth = windowWidth - SCREEN_PADDING * 2;
+  const rulerSideSpacer = rulerWidth / 2;
 
-  constructor(props: UpdateWeightSheetProps) {
-    super(props);
-    this.state = this.buildInitialState();
+  const [days] = useState<Date[]>(() => WeekRange.recentDays(WEEKS_SHOWN));
+  const [selectedDate, setSelectedDate] = useState<Date>(() => WeekRange.startOfDay(new Date()));
+  const [weightKg, setWeightKg] = useState<number>(() =>
+    WeightEntry.normalize(weightForDate?.(WeekRange.startOfDay(new Date())) ?? initialWeightKg ?? 60),
+  );
 
-    // Drag hanya aktif di area atas sheet (handle + day picker),
-    // supaya tidak bentrok dengan scroll horizontal ruler.
-    this.panResponder = PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, g) =>
-        Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderMove: (_, g) => {
-        if (g.dy > 0) this.translateY.setValue(g.dy);
-      },
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > DISMISS_DISTANCE || g.vy > DISMISS_VELOCITY) {
-          this.animateClose();
-        } else {
-          this.animateOpen();
-        }
-      },
-      onPanResponderTerminate: () => this.animateOpen(),
-    });
-  }
+  const dayScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const rulerRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const dayViewportWidthRef = useRef(rulerWidth);
+  const didInitialDayScrollRef = useRef(false);
+  const didInitialRulerScrollRef = useRef(false);
 
-  // ---------- lifecycle ----------
+  const scrollDaysToDate = useCallback(
+    (targetDate: Date, animated: boolean) => {
+      const index = days.findIndex((d) => WeekRange.isSameDay(d, targetDate));
+      if (index < 0) return;
+      const contentWidth = days.length * DAY_CHIP_WIDTH + Math.max(0, days.length - 1) * DAY_CHIP_GAP;
+      const viewport = dayViewportWidthRef.current;
+      const chipCenter = index * DAY_ITEM_STEP + DAY_CHIP_WIDTH / 2;
+      const maxOffset = Math.max(0, contentWidth - viewport);
+      const x = Math.max(0, Math.min(maxOffset, chipCenter - viewport / 2));
+      dayScrollRef.current?.scrollTo({ x, animated });
+    },
+    [days],
+  );
 
-  componentDidUpdate(prev: UpdateWeightSheetProps) {
-    if (this.props.visible && !prev.visible) {
-      this.setState(this.buildInitialState(), () => this.animateOpen());
+  const scrollRulerToWeight = useCallback((kg: number, animated: boolean) => {
+    const index = Math.round((kg - WeightEntry.MIN_KG) / WeightEntry.STEP_KG);
+    rulerRef.current?.scrollTo({ x: index * TICK_WIDTH, animated });
+  }, []);
+
+  const handleDayListLayout = (e: LayoutChangeEvent) => {
+    dayViewportWidthRef.current = e.nativeEvent.layout.width;
+    if (!didInitialDayScrollRef.current) {
+      scrollDaysToDate(selectedDate, false);
     }
-  }
-
-  // ---------- state helpers ----------
-
-  private buildInitialState(): UpdateWeightSheetState {
-    const today = WeekRange.startOfDay(new Date());
-    // Kalau hari ini weekend dan DAYS_SHOWN = 5, pilih Jumat minggu ini.
-    const week = new WeekRange(today);
-    const shown = week.days;
-    const selectedDate = shown.some((d) => WeekRange.isSameDay(d, today))
-      ? today
-      : shown[shown.length - 1];
-
-    const recorded = this.props?.weightForDate?.(selectedDate);
-    return {
-      week,
-      selectedDate,
-      weightKg: WeightEntry.normalize(recorded ?? this.props?.initialWeightKg ?? 60),
-      saving: false,
-    };
-  }
-
-  // ---------- animation ----------
-
-  private animateOpen = () => {
-    Animated.spring(this.translateY, {
-      toValue: 0,
-      useNativeDriver: true,
-      bounciness: 0,
-      speed: 16,
-    }).start();
   };
 
-  private animateClose = () => {
-    Animated.timing(this.translateY, {
-      toValue: SCREEN_HEIGHT,
-      duration: 220,
-      useNativeDriver: true,
-    }).start(() => this.props.onClose());
+  const handleDayContentSizeChange = (contentWidth: number) => {
+    if (!didInitialDayScrollRef.current && contentWidth > 0) {
+      didInitialDayScrollRef.current = true;
+      scrollDaysToDate(selectedDate, false);
+    }
   };
 
-  private handleRequestClose = () => {
-    if (!this.state.saving) this.animateClose();
+  const handleRulerLayout = () => {
+    if (!didInitialRulerScrollRef.current) {
+      scrollRulerToWeight(weightKg, false);
+    }
   };
 
-  // ---------- handlers ----------
-
-  private handlePrevWeek = () => {
-    const week = this.state.week.previous();
-    this.setState({ week });
-    this.handleSelectDate(week.days[0]);
+  const handleRulerContentSizeChange = (contentWidth: number) => {
+    if (!didInitialRulerScrollRef.current && contentWidth > 0) {
+      didInitialRulerScrollRef.current = true;
+      scrollRulerToWeight(weightKg, false);
+    }
   };
 
-  private handleNextWeek = () => {
-    const { week } = this.state;
-    if (!week.hasNext) return;
-    const next = week.next();
-    const firstSelectable = next.days.find((d) => !WeekRange.isFuture(d)) ?? next.days[0];
-    this.setState({ week: next });
-    this.handleSelectDate(firstSelectable);
-  };
-
-  private handleSelectDate = (date: Date) => {
+  const handleSelectDate = (date: Date) => {
     if (WeekRange.isFuture(date)) return;
-    const recorded = this.props.weightForDate?.(date);
-    if (recorded === undefined) {
-      this.setState({ selectedDate: date });
-      return;
+    setSelectedDate(date);
+
+    const recorded = weightForDate?.(date);
+    if (recorded !== undefined) {
+      // Tanggal ini sudah punya catatan: tampilkan beratnya
+      const normalized = WeightEntry.normalize(recorded);
+      setWeightKg(normalized);
+      scrollRulerToWeight(normalized, true);
     }
-    // Tanggal ini sudah punya catatan: tampilkan beratnya
-    this.setState({ selectedDate: date, weightKg: WeightEntry.normalize(recorded) }, () =>
-      this.scrollRulerToWeight(true),
-    );
   };
 
-  private scrollRulerToWeight(animated: boolean) {
-    const index = Math.round(
-      (this.state.weightKg - WeightEntry.MIN_KG) / WeightEntry.STEP_KG,
-    );
-    this.rulerRef.current?.scrollTo({ x: index * TICK_WIDTH, animated });
-  }
-
-  private handleRulerLayout = () => this.scrollRulerToWeight(false);
-
-  private handleRulerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const handleRulerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const index = Math.round(e.nativeEvent.contentOffset.x / TICK_WIDTH);
-    const weightKg = WeightEntry.normalize(
-      WeightEntry.MIN_KG + index * WeightEntry.STEP_KG,
-    );
-    if (weightKg !== this.state.weightKg) this.setState({ weightKg });
+    const nextWeight = WeightEntry.normalize(WeightEntry.MIN_KG + index * WeightEntry.STEP_KG);
+    setWeightKg((prev) => (prev === nextWeight ? prev : nextWeight));
   };
 
-  private handleUpdate = async () => {
-    if (this.state.saving) return;
-    const { selectedDate, weightKg } = this.state;
+  const handleUpdate = async () => {
+    if (saving) return;
     const entry = new WeightEntry({ date: selectedDate, weightKg });
 
-    this.setState({ saving: true });
+    onSavingChange(true);
     try {
-      await this.props.onSaved(entry);
-      this.setState({ saving: false }, this.animateClose);
+      await onSaved(entry);
+      onSavingChange(false);
+      onClose();
     } catch (error) {
-      this.setState({ saving: false });
+      onSavingChange(false);
       showError(
         'Gagal menyimpan',
         error instanceof Error ? error.message : 'Berat badan belum tersimpan. Coba lagi ya.',
@@ -222,194 +177,157 @@ export default class UpdateWeightSheet extends Component<
     }
   };
 
-  // ---------- render ----------
-
-  private renderDayChip = (date: Date) => {
-    const { selectedDate } = this.state;
-    const selected = WeekRange.isSameDay(date, selectedDate);
-    const disabled = WeekRange.isFuture(date);
-
-    return (
-      <TouchableOpacity
-        key={date.toISOString()}
-        activeOpacity={0.7}
-        disabled={disabled}
-        onPress={() => this.handleSelectDate(date)}
-        style={[styles.dayChip, selected && styles.dayChipSelected, disabled && styles.dayChipDisabled]}
+  return (
+    <>
+      {/* Day picker: geser horizontal untuk pilih tanggal (7 hari per minggu) */}
+      <ScrollView
+        ref={dayScrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onLayout={handleDayListLayout}
+        onContentSizeChange={handleDayContentSizeChange}
+        contentContainerStyle={styles.daysRow}
       >
-        <AppText style={[styles.dayLabel, selected && styles.dayLabelSelected]}>
-          {WeekRange.labelOf(date)}
-        </AppText>
-        <AppText style={[styles.dayNumber, selected && styles.dayNumberSelected]}>
-          {date.getDate()}
-        </AppText>
-      </TouchableOpacity>
-    );
-  };
+        {days.map((date) => {
+          const selected = WeekRange.isSameDay(date, selectedDate);
+          const disabled = WeekRange.isFuture(date);
 
-  render() {
-    const { visible } = this.props;
-    const { week, weightKg, saving } = this.state;
-
-    const backdropOpacity = this.translateY.interpolate({
-      inputRange: [0, SCREEN_HEIGHT],
-      outputRange: [0.45, 0],
-      extrapolate: 'clamp',
-    });
-
-    return (
-      <Modal
-        visible={visible}
-        transparent
-        animationType="none"
-        statusBarTranslucent
-        onRequestClose={this.handleRequestClose}
-      >
-        <View style={styles.root}>
-          <Animated.View
-            style={[styles.backdrop, { opacity: backdropOpacity }]}
-            pointerEvents="none"
-          />
-          <Pressable style={StyleSheet.absoluteFill} onPress={this.handleRequestClose} />
-
-          <Animated.View style={[styles.sheet, { transform: [{ translateY: this.translateY }] }]}>
-            {/* Area yang bisa di-swipe ke bawah */}
-            <View {...this.panResponder.panHandlers}>
-              <View style={styles.handleWrap}>
-                <View style={styles.handle} />
-              </View>
-
-              <View style={styles.weekRow}>
-                <TouchableOpacity onPress={this.handlePrevWeek} hitSlop={12} style={styles.arrowBtn}>
-                  <Ionicons name="chevron-back" size={22} color={COLORS.textMain} />
-                </TouchableOpacity>
-
-                <View style={styles.daysRow}>{week.days.map(this.renderDayChip)}</View>
-
-                <TouchableOpacity
-                  onPress={this.handleNextWeek}
-                  disabled={!week.hasNext}
-                  hitSlop={12}
-                  style={[styles.arrowBtn, !week.hasNext && styles.arrowDisabled]}
-                >
-                  <Ionicons name="chevron-forward" size={22} color={COLORS.textMain} />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Nilai berat */}
-            <View style={styles.valueRow}>
-              <AppText style={styles.valueText}>{weightKg.toFixed(1)}</AppText>
-              <AppText style={styles.unitText}>kg</AppText>
-            </View>
-
-            {/* Ruler: geser untuk ubah berat */}
-            <View style={styles.rulerWrap}>
-              <ScrollView
-                ref={this.rulerRef}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                snapToInterval={TICK_WIDTH}
-                decelerationRate="fast"
-                scrollEventThrottle={16}
-                onLayout={this.handleRulerLayout}
-                onScroll={this.handleRulerScroll}
-                contentContainerStyle={{ paddingHorizontal: RULER_SIDE_SPACER - TICK_WIDTH / 2 }}
-              >
-                <Ruler />
-              </ScrollView>
-              <View style={styles.rulerIndicator} pointerEvents="none" />
-            </View>
-
+          return (
             <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={this.handleUpdate}
-              disabled={saving}
-              style={[styles.updateBtn, saving && styles.updateBtnDisabled]}
+              key={date.toISOString()}
+              activeOpacity={0.7}
+              disabled={disabled}
+              onPress={() => handleSelectDate(date)}
+              style={[
+                styles.dayChip,
+                selected && styles.dayChipSelected,
+                disabled && styles.dayChipDisabled,
+              ]}
             >
-              <AppText style={styles.updateText}>{saving ? 'Saving...' : 'Update'}</AppText>
+              <AppText style={styles.dayLabel}>{WeekRange.labelOf(date)}</AppText>
+              <AppText style={styles.dayNumber}>{date.getDate()}</AppText>
             </TouchableOpacity>
-          </Animated.View>
-        </View>
-      </Modal>
-    );
+          );
+        })}
+      </ScrollView>
+
+      {/* Nilai berat */}
+      <View style={styles.valueRow}>
+        <AppText style={styles.valueText}>{weightKg.toFixed(1)}</AppText>
+        <AppText style={styles.unitText}>kg</AppText>
+      </View>
+
+      {/* Ruler: geser untuk ubah berat */}
+      <View style={styles.rulerWrap}>
+        <ScrollView
+          ref={rulerRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={TICK_WIDTH}
+          decelerationRate="fast"
+          scrollEventThrottle={16}
+          onLayout={handleRulerLayout}
+          onContentSizeChange={handleRulerContentSizeChange}
+          onScroll={handleRulerScroll}
+          contentContainerStyle={{ paddingHorizontal: rulerSideSpacer - TICK_WIDTH / 2 }}
+        >
+          <Ruler />
+        </ScrollView>
+        <View style={styles.rulerIndicator} pointerEvents="none" />
+      </View>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={handleUpdate}
+        disabled={saving}
+        style={[styles.updateBtn, saving && styles.updateBtnDisabled]}
+      >
+        <AppText style={styles.updateText}>{saving ? 'Saving...' : 'Update'}</AppText>
+      </TouchableOpacity>
+    </>
+  );
+}
+
+export default function UpdateWeightSheet({
+  visible,
+  onClose,
+  ...rest
+}: UpdateWeightSheetProps) {
+  // Setiap sheet dibuka ulang, remount isi agar tanggal & berat awal ter-reset
+  // tanpa mengosongkan tampilan selama animasi tutup berlangsung.
+  const [openKey, setOpenKey] = useState(0);
+  const [wasVisible, setWasVisible] = useState(visible);
+  const [saving, setSaving] = useState(false);
+
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setOpenKey((k) => k + 1);
+      setSaving(false);
+    }
   }
+
+  return (
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      heightRatio="auto"
+      swipeArea="sheet"
+      dismissible={!saving}
+      backdropColor={SHEET_COLORS.backdrop}
+      sheetStyle={styles.sheet}
+      handleAreaStyle={styles.handleArea}
+    >
+      <UpdateWeightContent
+        key={openKey}
+        {...rest}
+        onClose={onClose}
+        saving={saving}
+        onSavingChange={setSaving}
+      />
+    </BottomSheet>
+  );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: COLORS.backdrop,
-  },
   sheet: {
-    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
-    paddingHorizontal: 20,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 40,
   },
-  handleWrap: {
-    alignItems: 'center',
-    paddingTop: 12,
+  handleArea: {
     paddingBottom: 28,
-  },
-  handle: {
-    width: 80,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#D9D9D9',
   },
 
   // Day picker
-  weekRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  arrowBtn: {
-    width: 24,
-    alignItems: 'center',
-  },
-  arrowDisabled: {
-    opacity: 0.25,
-  },
   daysRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: DAY_CHIP_GAP,
   },
   dayChip: {
-    width: 54,
+    width: DAY_CHIP_WIDTH,
     height: 70,
     borderRadius: 20,
-    backgroundColor: COLORS.chipBg,
+    backgroundColor: SHEET_COLORS.chipBg,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
   },
   dayChipSelected: {
-    backgroundColor: COLORS.orangePale,
+    backgroundColor: SHEET_COLORS.orangePale,
   },
   dayChipDisabled: {
     opacity: 0.4,
   },
   dayLabel: {
     fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textMain,
-  },
-  dayLabelSelected: {
-    color: COLORS.textMain,
+    fontFamily: fonts.semiBold,
+    color: SHEET_COLORS.textMain,
   },
   dayNumber: {
     fontSize: 15,
-    color: COLORS.textMuted,
-  },
-  dayNumberSelected: {
-    color: COLORS.textMuted,
+    color: SHEET_COLORS.textMuted,
   },
 
   // Value
@@ -423,12 +341,12 @@ const styles = StyleSheet.create({
   valueText: {
     fontSize: 56,
     lineHeight: 68,
-    fontWeight: '700',
-    color: COLORS.textMain,
+    fontFamily: fonts.bold,
+    color: SHEET_COLORS.textMain,
   },
   unitText: {
     fontSize: 22,
-    color: COLORS.textMuted,
+    color: SHEET_COLORS.textMuted,
   },
 
   // Ruler
@@ -450,11 +368,11 @@ const styles = StyleSheet.create({
     width: 2,
     height: 10,
     borderRadius: 1,
-    backgroundColor: COLORS.track,
+    backgroundColor: SHEET_COLORS.track,
   },
   tickMajor: {
     height: 20,
-    backgroundColor: '#CFCFCF',
+    backgroundColor: SHEET_COLORS.tickMajor,
   },
   rulerIndicator: {
     position: 'absolute',
@@ -462,7 +380,7 @@ const styles = StyleSheet.create({
     width: 3,
     height: 32,
     borderRadius: 2,
-    backgroundColor: COLORS.orange,
+    backgroundColor: SHEET_COLORS.orange,
   },
 
   // Button
@@ -470,7 +388,7 @@ const styles = StyleSheet.create({
     marginTop: 40,
     height: 48,
     borderRadius: 24,
-    backgroundColor: COLORS.orange,
+    backgroundColor: SHEET_COLORS.orange,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -479,7 +397,7 @@ const styles = StyleSheet.create({
   },
   updateText: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
+    fontFamily: fonts.semiBold,
+    color: colors.surface,
   },
 });
