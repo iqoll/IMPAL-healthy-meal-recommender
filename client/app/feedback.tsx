@@ -6,13 +6,14 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { router, Stack } from 'expo-router';
 import ProfileHeader from '@/components/profile/ProfileHeader';
+import { apiRequest } from '@/services/api';
+import { showError, showMessage } from '@/utils/confirm';
 
 interface FeedbackScreenState {
   message: string;
@@ -47,9 +48,9 @@ export default class FeedbackScreen extends Component<{}, FeedbackScreenState> {
     return message.trim().length > 0 && !isSubmitting;
   };
 
-  // TODO: ganti dengan panggilan API sungguhan (kalau gagal, throw error)
+  // Simpan ke server (server/routes/feedback.ts). Gagal -> ApiError berisi pesan yang siap ditampilkan.
   sendFeedback = async (message: string): Promise<void> => {
-    await new Promise<void>((resolve) => setTimeout(resolve, 800));
+    await apiRequest('/api/feedback', { method: 'POST', body: { pesan: message } });
   };
 
   handleSubmit = async () => {
@@ -63,12 +64,17 @@ export default class FeedbackScreen extends Component<{}, FeedbackScreenState> {
     try {
       await this.sendFeedback(message);
       this.setState({ message: '', isSubmitting: false });
-      Alert.alert('Terima kasih!', 'Feedback kamu sudah terkirim.', [
-        { text: 'OK', onPress: this.handleBackPress },
-      ]);
+      // Di web dialog ini menahan kode sampai OK ditekan, baru kembali ke halaman sebelumnya.
+      // Di HP dialognya tetap tampil di atas halaman sebelumnya.
+      showMessage('Terima kasih!', 'Feedback kamu sudah terkirim.');
+      this.handleBackPress();
     } catch (error) {
+      // Teks yang sudah diketik tidak dihapus, jadi bisa langsung dikirim ulang
       this.setState({ isSubmitting: false });
-      Alert.alert('Gagal mengirim', 'Feedback belum terkirim. Coba lagi ya.');
+      showError(
+        'Gagal mengirim',
+        `Feedback belum terkirim. ${error instanceof Error ? error.message : 'Coba lagi ya.'}`,
+      );
     }
   };
 

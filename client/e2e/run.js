@@ -14,6 +14,7 @@ const FITUR = {
   perangkat: { dupl: ['DUPL-01'], ket: 'Kode OTP login dari perangkat baru, perangkat diingat 30 hari (DUPL-01 no. 51-60, butuh EMAIL_FOLDER)' },
   onboarding: { dupl: ['DUPL-12'], ket: 'Onboarding akun baru setelah kode OTP (butuh EMAIL_FOLDER)' },
   navigasi: { dupl: ['DUPL-10'], ket: 'Navigasi header, profil, tab' },
+  feedback: { dupl: ['DUPL-13'], ket: 'Send Feedback: tersimpan di tabel feedback, server mati, nilai tidak valid (API)' },
   profil: { dupl: ['DUPL-11'], ket: 'Personal Details: Age, Gender, Diet Goal, Activity Level' },
   meals: { dupl: ['DUPL-03', 'DUPL-04', 'DUPL-06'], ket: 'Catat, edit, hapus makanan; riwayat & Calendar' },
   target: { dupl: ['DUPL-07', 'DUPL-08'], ket: 'Target kalori & nutrisi, target hidrasi' },
