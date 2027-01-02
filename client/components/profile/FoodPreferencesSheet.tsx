@@ -15,12 +15,13 @@ import {
 } from '@/models/FoodPreferences';
 import PreferenceChip from './PreferenceChip';
 
-const CHIP_SECTIONS: { key: PreferenceCategory; title: string }[] = [
+// Dipakai juga oleh onboarding (components/onboarding/OnboardingFood.tsx)
+export const CHIP_SECTIONS: { key: PreferenceCategory; title: string }[] = [
   { key: 'diets', title: 'Diets' },
   { key: 'cuisines', title: 'Cuisines' },
 ];
 
-const TEXT_SECTIONS: { key: PreferenceTextField; title: string; description: string; placeholder: string }[] = [
+export const TEXT_SECTIONS: { key: PreferenceTextField; title: string; description: string; placeholder: string }[] = [
   {
     key: 'dislikedIngredients',
     title: 'Disliked Ingredients',
@@ -35,7 +36,7 @@ const TEXT_SECTIONS: { key: PreferenceTextField; title: string; description: str
   },
 ];
 
-const MAX_TEXT_LENGTH = 300;
+export const MAX_TEXT_LENGTH = 300;
 
 type TextValues = Record<PreferenceTextField, string>;
 

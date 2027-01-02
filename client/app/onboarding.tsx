@@ -1,8 +1,9 @@
 // app/onboarding.tsx
 // Onboarding: tampil sekali untuk akun baru setelah kode OTP benar (lihat app/_layout.tsx).
-// Splash -> data tubuh -> tujuan -> gender -> target kalori -> Start Now -> Home.
+// Splash -> data tubuh -> tujuan -> gender -> preferensi makanan -> alergi & bahan yang tidak disukai
+// -> target kalori -> Start Now -> Home.
 // Skip mengosongkan langkah itu lalu lanjut. Jawaban disimpan sekaligus sebelum target kalori tampil.
-import { useEffect, useRef, useState } from 'react';
+import { ComponentRef, useEffect, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppSplash, { SPLASH_DURATION } from '@/components/AppSplash';
@@ -11,18 +12,23 @@ import OnboardingHeader from '@/components/onboarding/OnboardingHeader';
 import OnboardingResult from '@/components/onboarding/OnboardingResult';
 import OnboardingWelcome from '@/components/onboarding/OnboardingWelcome';
 import { ChoiceCard, IconName, InputCard } from '@/components/onboarding/OnboardingCards';
+import { FoodChoices, FoodToAvoid } from '@/components/onboarding/OnboardingFood';
 import {
   BodyErrors,
   BodyForm,
   EMPTY_BODY,
+  EMPTY_FOOD_TEXTS,
   EMPTY_FORM,
+  FoodTextErrors,
   formatBirthday,
   Goal,
   GOALS,
+  hasAnswers,
   OnboardingForm,
-  toProfileChanges,
   validateBody,
+  validateFoodTexts,
 } from '@/models/Onboarding';
+import type { PreferenceTextField } from '@/models/FoodPreferences';
 import type { Gender, PersonalDetailsJSON } from '@/models/PersonalDetails';
 import { ApiError, ERROR_TEXT } from '@/services/api';
 import { saveOnboarding } from '@/services/onboarding';
@@ -35,13 +41,17 @@ const SPLASH = 0;
 const BODY = 1;
 const GOAL = 2;
 const GENDER = 3;
-const RESULT = 4;
-const WELCOME = 5;
+const FOOD = 4;
+const AVOID = 5;
+const RESULT = 6;
+const WELCOME = 7;
 
 const TITLES: Record<number, string> = {
   [BODY]: 'Tell me about yourself!',
   [GOAL]: "What's your main goal?",
   [GENDER]: 'Identify your gender',
+  [FOOD]: 'What do you like to eat?',
+  [AVOID]: 'Anything we should avoid?',
   [RESULT]: "Let's see the goal you are going to crush!",
 };
 
@@ -64,9 +74,10 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(SPLASH);
   const [form, setForm] = useState<OnboardingForm>(EMPTY_FORM);
-  const [errors, setErrors] = useState<BodyErrors>({});
+  const [errors, setErrors] = useState<BodyErrors & FoodTextErrors>({});
   const [profile, setProfile] = useState<PersonalDetailsJSON | null>(null);
   const [saving, setSaving] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const savingRef = useRef(false); // Mencegah simpan ganda saat tombol ditekan dua kali
 
   useEffect(() => {
@@ -88,7 +99,7 @@ export default function OnboardingScreen() {
     return () => subscription.remove();
   }, [step]);
 
-  const changeBody = (key: keyof BodyForm, text: string) => {
+  const changeText = (key: keyof BodyForm | PreferenceTextField, text: string) => {
     setForm((prev) => ({ ...prev, [key]: text }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
@@ -101,7 +112,7 @@ export default function OnboardingScreen() {
       setProfile(await saveOnboarding(answers));
       setStep(RESULT);
     } catch (error) {
-      if (Object.keys(toProfileChanges(answers)).length === 0) {
+      if (!hasAnswers(answers)) {
         // Tidak ada jawaban yang bisa hilang, jadi pengguna tidak perlu tertahan di sini
         setProfile(null);
         setStep(RESULT);
@@ -115,13 +126,13 @@ export default function OnboardingScreen() {
   };
 
   const goNext = (answers: OnboardingForm = form) => {
-    if (step === GENDER) saveAndShowResult(answers);
+    if (step === AVOID) saveAndShowResult(answers);
     else setStep(step + 1);
   };
 
   const handleNext = () => {
-    if (step === BODY) {
-      const found = validateBody(form);
+    if (step === BODY || step === AVOID) {
+      const found = step === BODY ? validateBody(form) : validateFoodTexts(form);
       setErrors(found);
       if (Object.keys(found).length > 0) return;
     }
@@ -134,6 +145,8 @@ export default function OnboardingScreen() {
       ...(step === BODY ? EMPTY_BODY : null),
       ...(step === GOAL ? { goal: null } : null),
       ...(step === GENDER ? { gender: null } : null),
+      ...(step === FOOD ? { food: EMPTY_FORM.food } : null),
+      ...(step === AVOID ? EMPTY_FOOD_TEXTS : null),
     };
     setForm(answers);
     setErrors({});
@@ -165,6 +178,7 @@ export default function OnboardingScreen() {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -181,7 +195,7 @@ export default function OnboardingScreen() {
               placeholder="DD/MM/YYYY"
               keyboardType="number-pad"
               value={form.birthday}
-              onChangeText={(text) => changeBody('birthday', formatBirthday(text))}
+              onChangeText={(text) => changeText('birthday', formatBirthday(text))}
               error={errors.birthday}
             />
             <InputCard
@@ -192,7 +206,7 @@ export default function OnboardingScreen() {
               unit="cm"
               keyboardType="decimal-pad"
               value={form.heightCm}
-              onChangeText={(text) => changeBody('heightCm', cleanNumber(text))}
+              onChangeText={(text) => changeText('heightCm', cleanNumber(text))}
               error={errors.heightCm}
             />
             <InputCard
@@ -203,7 +217,7 @@ export default function OnboardingScreen() {
               unit="kg"
               keyboardType="decimal-pad"
               value={form.weightKg}
-              onChangeText={(text) => changeBody('weightKg', cleanNumber(text))}
+              onChangeText={(text) => changeText('weightKg', cleanNumber(text))}
               error={errors.weightKg}
             />
           </View>
@@ -236,6 +250,19 @@ export default function OnboardingScreen() {
               />
             ))}
           </View>
+        ) : null}
+
+        {step === FOOD ? (
+          <FoodChoices value={form.food} onChange={(food) => setForm((prev) => ({ ...prev, food }))} />
+        ) : null}
+
+        {step === AVOID ? (
+          <FoodToAvoid
+            values={form}
+            errors={errors}
+            onChange={changeText}
+            onFocusLast={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250)}
+          />
         ) : null}
 
         {step === RESULT ? <OnboardingResult profile={profile} /> : null}
