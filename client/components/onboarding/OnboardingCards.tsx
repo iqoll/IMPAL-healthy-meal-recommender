@@ -1,7 +1,7 @@
 // components/onboarding/OnboardingCards.tsx
 // Kartu-kartu di layar onboarding: kartu isian (Birthday, Height, Weight) dan kartu pilihan (goal, gender).
 import { ComponentProps, useState } from 'react';
-import { KeyboardTypeOptions, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { FocusEvent, KeyboardTypeOptions, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text, TextInput } from '@/shared/AppText';
 import { colors, fonts } from '@/styles/global';
@@ -18,10 +18,11 @@ interface InputCardProps {
   keyboardType: KeyboardTypeOptions;
   unit?: string; // Ditampilkan tepat setelah angka, mis. "178 cm"
   error?: string;
+  onFocus?: (event: FocusEvent) => void;
 }
 
 export function InputCard({
-  icon, iconColor, label, value, onChangeText, placeholder, keyboardType, unit, error,
+  icon, iconColor, label, value, onChangeText, placeholder, keyboardType, unit, error, onFocus,
 }: InputCardProps) {
   const [focused, setFocused] = useState(false);
 
@@ -44,7 +45,10 @@ export function InputCard({
               style={[styles.inputText, styles.input]}
               value={value}
               onChangeText={onChangeText}
-              onFocus={() => setFocused(true)}
+              onFocus={(event) => {
+                setFocused(true);
+                onFocus?.(event);
+              }}
               onBlur={() => setFocused(false)}
               placeholder={placeholder}
               placeholderTextColor="#B5B5B5"

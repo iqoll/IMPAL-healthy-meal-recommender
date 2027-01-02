@@ -1,6 +1,6 @@
 // components/onboarding/OnboardingFood.tsx
 // Dua langkah onboarding tentang makanan. Isinya sama dengan Food Preferences di Profile.
-import { StyleSheet, View } from 'react-native';
+import { FocusEvent, StyleSheet, View } from 'react-native';
 import PreferenceChip from '@/components/profile/PreferenceChip';
 import { CHIP_SECTIONS, MAX_TEXT_LENGTH, TEXT_SECTIONS } from '@/components/profile/FoodPreferencesSheet';
 import { FOOD_OPTIONS, FoodPreferences, PreferenceTextField } from '@/models/FoodPreferences';
@@ -43,14 +43,14 @@ interface FoodToAvoidProps {
   values: FoodTexts;
   errors: FoodTextErrors;
   onChange: (key: PreferenceTextField, text: string) => void;
-  onFocusLast: () => void; // Kotak paling bawah bisa tertutup keyboard
+  onFocus: (event: FocusEvent) => void;
 }
 
 // Allergens & Disliked Ingredients: diketik, dipisah koma
-export function FoodToAvoid({ values, errors, onChange, onFocusLast }: FoodToAvoidProps) {
+export function FoodToAvoid({ values, errors, onChange, onFocus }: FoodToAvoidProps) {
   return (
     <View style={styles.sections}>
-      {AVOID_SECTIONS.map(({ key, title, description, placeholder }, index) => (
+      {AVOID_SECTIONS.map(({ key, title, description, placeholder }) => (
         <View key={key}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.description}>{description}</Text>
@@ -58,7 +58,7 @@ export function FoodToAvoid({ values, errors, onChange, onFocusLast }: FoodToAvo
             style={[styles.input, !!errors[key] && styles.inputError]}
             value={values[key]}
             onChangeText={(text) => onChange(key, text)}
-            onFocus={index === AVOID_SECTIONS.length - 1 ? onFocusLast : undefined}
+            onFocus={onFocus}
             placeholder={placeholder}
             placeholderTextColor="#B5B5B5"
             maxLength={MAX_TEXT_LENGTH}
