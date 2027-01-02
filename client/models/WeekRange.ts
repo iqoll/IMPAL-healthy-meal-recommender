@@ -1,9 +1,8 @@
 /**
- * Model satu minggu untuk day picker (Senin sebagai awal minggu).
- * Ubah DAYS_SHOWN jadi 7 kalau mau tampilkan Sabtu & Minggu juga.
+ * Model satu minggu penuh (7 hari, Senin–Minggu) untuk day picker.
  */
 export default class WeekRange {
-  static readonly DAYS_SHOWN = 5;
+  static readonly DAYS_SHOWN = 7;
   static readonly DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   readonly start: Date;
@@ -59,5 +58,22 @@ export default class WeekRange {
   /** Minggu berikutnya tidak boleh dibuka kalau hari pertamanya sudah di masa depan. */
   get hasNext(): boolean {
     return !WeekRange.isFuture(this.next().start);
+  }
+
+  /**
+   * Daftar tanggal beberapa minggu penuh (Senin–Minggu) untuk day picker yang bisa di-scroll,
+   * berakhir pada minggu dari anchorDate.
+   */
+  static recentDays(weeks = 12, anchorDate: Date = new Date()): Date[] {
+    const count = Math.max(1, weeks);
+    const currentWeek = new WeekRange(anchorDate);
+    const firstStart = new Date(currentWeek.start);
+    firstStart.setDate(firstStart.getDate() - (count - 1) * WeekRange.DAYS_SHOWN);
+    const totalDays = count * WeekRange.DAYS_SHOWN;
+    return Array.from({ length: totalDays }, (_, i) => {
+      const d = new Date(firstStart);
+      d.setDate(d.getDate() + i);
+      return d;
+    });
   }
 }
