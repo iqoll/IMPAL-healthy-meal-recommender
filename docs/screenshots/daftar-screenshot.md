@@ -14,6 +14,7 @@ Semua screenshot diambil pada 25 Desember 2026 pukul 10.18–10.36 WIB, dengan c
 - Pengecualian lain: sebelas screenshot DUPL-12 (onboarding) diambil 2 Januari 2027 pukul 05.53–05.54 WIB pada kode `fce53fc` (hasil merge onboarding dan lupa password). `DUPL-01_02` dan `DUPL-01_27b` diganti lagi pada uji yang sama (05.51–05.53), karena setelah Sign Up aplikasi kini pindah ke Login.
 - Pengecualian lain: enam screenshot DUPL-13 (Send Feedback) diambil 2 Januari 2027 pukul 17.30–17.31 WIB pada kode `36156ae` (branch `feat/feedback`; file kodenya terakhir diubah 17.29, sebelum screenshot diambil). `DUPL-13_02` dan `DUPL-13_05` diganti pukul 18.10 pada kode yang sama, setelah skrip uji diubah supaya dialog sukses digambar ulang.
 - Pengecualian lain: `DUPL-10_03` diganti 2 Januari 2027 pukul 18.22 WIB pada kode `main` `c721c36` (setelah `weight-update` dan `feat/feedback` digabung). Screenshot 25 Des menangkap layar "Bundling… app/feedback.tsx", yaitu sebelum halaman Feedback selesai dimuat. Screenshot lain juga diambil ulang pada uji itu (18.18–18.28), tetapi tidak diganti. Yang berbeda hanya tanggal, angka kode OTP, hitung mundur, posisi spinner, atau hal yang ditambahkan sesudah screenshot lama diambil: baris Gender di `DUPL-07_05`, dan petunjuk di kolom Calories Goal di `DUPL-11_02` dan `DUPL-11_03`.
+- Pengecualian lain: 14 screenshot DUPL-12 baru (`_07a`, `_12c`, `_12d`, `_13`, dan sepuluh `_16_…`) diambil 2 Januari 2027 pukul 22.17–22.20 WIB pada kode `main` `51a6732` (setelah `feat/onboarding-preferences` digabung). Pada uji yang sama, `DUPL-12_01`, `_02`, `_04`, `_05`, `_07`, `_08`, `_10`, dan `_12a` diganti, karena garis langkah di atas layar kini enam bagian dan `DUPL-12_07` pindah ke langkah alergi. `DUPL-12_01a`, `_09`, dan `_12b` sama persis dengan uji pagi.
 
 Detail butir uji ada di [../log-uji.md](../log-uji.md).
 
@@ -154,12 +155,26 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-12_02.png | DUPL-12 no. 2 | Next dengan isian kosong: pesan merah "Enter a valid date (DD/MM/YYYY)", "Must be 50–250 cm", "Must be 20–300 kg" |
 | DUPL-12_04.png | DUPL-12 no. 4 | Isian benar: "28/05/1996", "178 cm", "60,5 kg" |
 | DUPL-12_05.png | DUPL-12 no. 5 | Langkah tujuan "What's your main goal?" setelah "Lose Weight" dipilih |
-| DUPL-12_07.png | DUPL-12 no. 7 | Langkah gender dengan Male terpilih, sebelum Next diketuk saat server tidak bisa dihubungi (dialog gagal tidak digambar ulang) |
+| DUPL-12_07a.png | DUPL-12 no. 13 | Langkah gender "Identify your gender" dengan Male terpilih |
+| DUPL-12_13.png | DUPL-12 no. 13 | Langkah preferensi makanan "What do you like to eat?": Vegan, Indonesian, dan Thai terpilih; Keto batal dipilih |
+| DUPL-12_07.png | DUPL-12 no. 7 | Langkah alergi "Anything we should avoid?" berisi "Udang, kacang tanah,, udang" dan "Pare", sebelum Next diketuk saat server tidak bisa dihubungi (dialog gagal tidak digambar ulang) |
 | DUPL-12_08.png | DUPL-12 no. 8 | Target kalori: "1.899 kcal / day", Main goal "Lose Weight" |
 | DUPL-12_09.png | DUPL-12 no. 9 | Layar terakhir "Healthy Meals, Made Easy" dengan tombol Start Now |
 | DUPL-12_10.png | DUPL-12 no. 10 | Semua langkah dilewati: target bawaan "2.000 kcal / day" dengan keterangan "This is the standard target. …" |
 | DUPL-12_12a.png | DUPL-12 no. 12 | Layar 360×640, langkah tujuan: keempat kartu terlihat di atas tombol Next (masih pucat karena belum ada pilihan) |
+| DUPL-12_12c.png | DUPL-12 no. 12 | Layar 360×640, langkah preferensi makanan: semua pilihan dan tombol Next terlihat |
+| DUPL-12_12d.png | DUPL-12 no. 12 | Layar 360×640, langkah alergi: kedua kolom dan tombol Next terlihat |
 | DUPL-12_12b.png | DUPL-12 no. 12 | Layar 360×640: layar Start Now tampil utuh |
+| DUPL-12_16_Birthday_370.png | DUPL-12 no. 16 | Layar 384×370 (meniru keyboard terbuka): kolom Birthday aktif dan terlihat penuh |
+| DUPL-12_16_Height_370.png | DUPL-12 no. 16 | Layar 384×370: kolom Height aktif dan terlihat penuh |
+| DUPL-12_16_Weight_370.png | DUPL-12 no. 16 | Layar 384×370: kolom Weight aktif dan terlihat penuh |
+| DUPL-12_16_Birthday_300.png | DUPL-12 no. 16 | Layar 384×300: kolom Birthday aktif dan terlihat penuh |
+| DUPL-12_16_Height_300.png | DUPL-12 no. 16 | Layar 384×300: kolom Height aktif dan terlihat penuh |
+| DUPL-12_16_Weight_300.png | DUPL-12 no. 16 | Layar 384×300: isi layar tergulir sehingga kolom Weight terlihat penuh |
+| DUPL-12_16_Allergens_370.png | DUPL-12 no. 17 | Layar 384×370: kolom Allergens aktif dan terlihat penuh (nama file memakai nomor 16 karena diberi oleh skrip uji) |
+| DUPL-12_16_Disliked_370.png | DUPL-12 no. 17 | Layar 384×370: isi layar tergulir sehingga kolom Disliked Ingredients terlihat penuh |
+| DUPL-12_16_Allergens_300.png | DUPL-12 no. 17 | Layar 384×300: kolom Allergens aktif dan terlihat penuh |
+| DUPL-12_16_Disliked_300.png | DUPL-12 no. 17 | Layar 384×300: isi layar tergulir sehingga kolom Disliked Ingredients terlihat penuh |
 | DUPL-13_01.png | DUPL-13 no. 1 | Halaman Send Feedback dengan kolom berisi 3 spasi: tombol "Send feedback" pucat (nonaktif) |
 | DUPL-13_02a.png | DUPL-13 no. 2 | Pesan "Tes feedback: halaman Health mudah dipakai." sudah diketik, sebelum tap Send feedback |
 | DUPL-13_02.png | DUPL-13 no. 2 | Setelah terkirim: "Terima kasih! / Feedback kamu sudah terkirim." di atas halaman Profile akun "Tes Feedback" **(dialog digambar ulang)**. Di aplikasi, dialog ini muncul lebih dulu; setelah OK ditekan, aplikasi kembali ke Profile |
