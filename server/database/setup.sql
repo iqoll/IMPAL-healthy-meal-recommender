@@ -183,6 +183,7 @@ CREATE TABLE IF NOT EXISTS `notifikasi` (
   `pesan` text NOT NULL,
   `sudah_dibaca` tinyint(1) NOT NULL DEFAULT 0,
   `dibuat_pada` timestamp NOT NULL DEFAULT current_timestamp(),
+  `dihapus_pada` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id_notifikasi`),
   UNIQUE KEY `uq_notifikasi_pengguna_kunci` (`id_pengguna`, `kunci_unik`),
   KEY `idx_notifikasi_pengguna_waktu` (`id_pengguna`, `dibuat_pada`),

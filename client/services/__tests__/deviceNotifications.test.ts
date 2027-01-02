@@ -4,9 +4,12 @@ import { Platform } from 'react-native';
 import NotificationItem from '@/models/NotificationItem';
 import {
   DAILY_REMINDER_SCHEDULES,
+  cancelAllDeviceReminders,
+  cancelIngredientExpiryReminder,
   getNotificationsEnabled,
   initializeDeviceNotifications,
   resolveNotificationRoute,
+  restoreIngredientExpiryReminders,
   scheduleIngredientExpiryReminder,
   setNotificationsEnabled,
   syncContextualDeviceNotifications,
@@ -21,13 +24,25 @@ jest.mock('expo-secure-store', () => ({
   }),
 }));
 
-const mockSetNotificationHandler = jest.fn();
-const mockSetNotificationChannelAsync = jest.fn(async () => null);
+interface MockRequest {
+  identifier: string;
+  content: { title: string };
+  trigger: { type?: string } | null;
+}
+
+// Jadwal yang belum berbunyi, seperti di HP. Tanpa trigger.type = langsung tampil, jadi tidak disimpan.
+const mockScheduled = new Map<string, MockRequest>();
+
+const mockSetNotificationHandler = jest.fn((_handler: unknown) => undefined);
+const mockSetNotificationChannelAsync = jest.fn(async (_id: string, _channel: unknown) => null);
 const mockGetPermissionsAsync = jest.fn(async () => ({ status: 'granted' }));
-const mockRequestPermissionsAsync = jest.fn(async () => ({ status: 'granted' }));
-const mockScheduleNotificationAsync = jest.fn(async (req: { identifier?: string }) => req.identifier ?? 'gen-id');
-const mockCancelAllScheduledNotificationsAsync = jest.fn(async () => undefined);
-const mockSetBadgeCountAsync = jest.fn(async () => true);
+const mockRequestPermissionsAsync = jest.fn(async (_permissions: unknown) => ({ status: 'granted' }));
+const mockScheduleNotificationAsync = jest.fn(async (req: MockRequest) => {
+  if (req.trigger?.type) mockScheduled.set(req.identifier, req);
+  return req.identifier;
+});
+const mockCancelAllScheduledNotificationsAsync = jest.fn(async () => mockScheduled.clear());
+const mockSetBadgeCountAsync = jest.fn(async (_count: number) => true);
 
 jest.mock('expo-notifications', () => ({
   AndroidImportance: {
@@ -40,14 +55,21 @@ jest.mock('expo-notifications', () => ({
     DATE: 'date',
     TIME_INTERVAL: 'timeInterval',
   },
-  setNotificationHandler: (...args: unknown[]) => mockSetNotificationHandler(...args),
-  setNotificationChannelAsync: (...args: unknown[]) => mockSetNotificationChannelAsync(...args),
-  getPermissionsAsync: (...args: unknown[]) => mockGetPermissionsAsync(...args),
-  requestPermissionsAsync: (...args: unknown[]) => mockRequestPermissionsAsync(...args),
-  scheduleNotificationAsync: (...args: unknown[]) => mockScheduleNotificationAsync(...args),
-  cancelAllScheduledNotificationsAsync: (...args: unknown[]) => mockCancelAllScheduledNotificationsAsync(...args),
-  setBadgeCountAsync: (...args: unknown[]) => mockSetBadgeCountAsync(...args),
+  setNotificationHandler: (handler: unknown) => mockSetNotificationHandler(handler),
+  setNotificationChannelAsync: (id: string, channel: unknown) => mockSetNotificationChannelAsync(id, channel),
+  getPermissionsAsync: () => mockGetPermissionsAsync(),
+  requestPermissionsAsync: (permissions: unknown) => mockRequestPermissionsAsync(permissions),
+  scheduleNotificationAsync: (req: MockRequest) => mockScheduleNotificationAsync(req),
+  getAllScheduledNotificationsAsync: async () => [...mockScheduled.values()],
+  cancelScheduledNotificationAsync: async (identifier: string) => {
+    mockScheduled.delete(identifier);
+  },
+  cancelAllScheduledNotificationsAsync: () => mockCancelAllScheduledNotificationsAsync(),
+  setBadgeCountAsync: (count: number) => mockSetBadgeCountAsync(count),
 }));
+
+const scheduledIds = () => [...mockScheduled.keys()].sort();
+const sentTitles = () => mockScheduleNotificationAsync.mock.calls.map(([req]) => req.content.title);
 
 const setPlatformOS = (os: 'android' | 'ios' | 'web') => {
   Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
@@ -55,6 +77,7 @@ const setPlatformOS = (os: 'android' | 'ios' | 'web') => {
 
 beforeEach(() => {
   mockStore.clear();
+  mockScheduled.clear();
   jest.clearAllMocks();
   setPlatformOS('android');
   mockGetPermissionsAsync.mockResolvedValue({ status: 'granted' });
@@ -199,6 +222,107 @@ describe('scheduleIngredientExpiryReminder', () => {
     const ok = await scheduleIngredientExpiryReminder('9', 'Roti', new Date(2027, 0, 1), now);
     expect(ok).toBe(false);
     expect(mockScheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('pembatalan & pemulihan pengingat', () => {
+  const now = new Date(2027, 0, 2, 13, 0, 0);
+  const expiryItem = (key: string, title: string) =>
+    NotificationItem.fromJSON({
+      id: '20',
+      key,
+      category: 'reminders',
+      iconType: 'expiry',
+      title,
+      message: "Use it in today's meal so it won't go to waste.",
+      isRead: false,
+      createdAt: '2027-01-02T12:00:00.000Z',
+    });
+
+  it('DN-10 logout -> semua jadwal batal, juga yang penjadwalannya masih berjalan', async () => {
+    const init = initializeDeviceNotifications(); // sengaja belum ditunggu
+    const schedule = scheduleIngredientExpiryReminder('7', 'Bayam', new Date(2027, 0, 6), now);
+    await cancelAllDeviceReminders();
+    await Promise.all([init, schedule]);
+
+    expect(mockScheduleNotificationAsync).toHaveBeenCalledTimes(DAILY_REMINDER_SCHEDULES.length + 1);
+    expect(scheduledIds()).toEqual([]);
+    expect(mockSetBadgeCountAsync).toHaveBeenLastCalledWith(0);
+  });
+
+  it('DN-11 bahan dihapus -> hanya pengingat bahan itu yang batal', async () => {
+    await scheduleIngredientExpiryReminder('7', 'Bayam', new Date(2027, 0, 6), now);
+    await scheduleIngredientExpiryReminder('77', 'Tomat', new Date(2027, 0, 6), now);
+
+    await cancelIngredientExpiryReminder('7');
+    expect(scheduledIds()).toEqual(['maseh-expiry-77-2027-01-06']);
+  });
+
+  it('DN-12 tanggal kedaluwarsa diubah / dikosongkan -> pengingat lama batal', async () => {
+    await scheduleIngredientExpiryReminder('7', 'Bayam', new Date(2027, 0, 6), now);
+    await scheduleIngredientExpiryReminder('7', 'Bayam', new Date(2027, 0, 9), now);
+    expect(scheduledIds()).toEqual(['maseh-expiry-7-2027-01-09']);
+
+    expect(await scheduleIngredientExpiryReminder('7', 'Bayam', null, now)).toBe(false);
+    expect(scheduledIds()).toEqual([]);
+  });
+
+  it('DN-13 bahan kedaluwarsa besok -> hanya satu notifikasi, walau disinkronkan dan diedit lagi', async () => {
+    const expiry = new Date(2027, 0, 3);
+    expect(await scheduleIngredientExpiryReminder('8', 'Susu', expiry, now)).toBe(true);
+    expect(await syncContextualDeviceNotifications([expiryItem('expiry:8:2027-01-03', 'Susu expires tomorrow')], 1)).toBe(0);
+    expect(await scheduleIngredientExpiryReminder('8', 'Susu', expiry, now)).toBe(false);
+    expect(sentTitles()).toEqual(['Susu expires tomorrow']);
+  });
+
+  it('DN-14 pengingat yang sudah terjadwal atau sudah berbunyi tidak dikirim lagi oleh sinkronisasi', async () => {
+    const items = [expiryItem('expiry:7:2027-01-06', 'Bayam expires tomorrow')];
+    await scheduleIngredientExpiryReminder('7', 'Bayam', new Date(2027, 0, 6), now);
+    expect(await syncContextualDeviceNotifications(items, 1)).toBe(0);
+
+    mockScheduled.clear(); // sudah berbunyi
+    expect(await syncContextualDeviceNotifications(items, 1)).toBe(0);
+  });
+
+  it('DN-15 pengingat yang batal sebelum berbunyi tetap bisa dikirim sesudahnya', async () => {
+    await scheduleIngredientExpiryReminder('7', 'Bayam', new Date(2027, 0, 6), now);
+    await cancelAllDeviceReminders();
+    expect(
+      await syncContextualDeviceNotifications([expiryItem('expiry:7:2027-01-06', 'Bayam expires tomorrow')], 1),
+    ).toBe(1);
+  });
+
+  it('DN-16 notifikasi yang sama dengan pengingat harian tidak dikirim lagi', async () => {
+    const items = DAILY_REMINDER_SCHEDULES.map((item) => expiryItem(`x:${item.identifier}`, item.title));
+    expect(await syncContextualDeviceNotifications(items, items.length)).toBe(0);
+    expect(mockScheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('DN-17 setelah login -> jadwal bahan disamakan dengan daftar di server', async () => {
+    await scheduleIngredientExpiryReminder('5', 'Sudah dihapus di HP lain', new Date(2027, 0, 8), now);
+    mockScheduleNotificationAsync.mockClear();
+
+    const count = await restoreIngredientExpiryReminders(
+      [
+        { id: '9', name: 'Keju', expiryDate: new Date(2027, 0, 20) },
+        { id: '7', name: 'Bayam', expiryDate: new Date(2027, 0, 6) },
+        { id: '8', name: 'Susu', expiryDate: new Date(2027, 0, 3) }, // besok: bagian sinkronisasi
+        { id: '6', name: 'Roti', expiryDate: new Date(2027, 0, 1) }, // sudah lewat
+        { id: '4', name: 'Garam', expiryDate: null },
+      ],
+      now,
+    );
+    expect(count).toBe(2);
+    expect(sentTitles()).toEqual(['Bayam expires tomorrow', 'Keju expires tomorrow']);
+    expect(scheduledIds()).toEqual(['maseh-expiry-7-2027-01-06', 'maseh-expiry-9-2027-01-20']);
+  });
+
+  it('DN-18 switch Notifications mati -> pengingat bahan tidak dijadwalkan', async () => {
+    await setNotificationsEnabled(false);
+    const bayam = { id: '7', name: 'Bayam', expiryDate: new Date(2027, 0, 6) };
+    expect(await restoreIngredientExpiryReminders([bayam], now)).toBe(0);
+    expect(await scheduleIngredientExpiryReminder('7', 'Bayam', bayam.expiryDate, now)).toBe(false);
+    expect(scheduledIds()).toEqual([]);
   });
 });
 

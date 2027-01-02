@@ -6,6 +6,7 @@
 //   PATCH  /api/notifications/read-all     -> tandai semua (atau per kategori) sudah dibaca
 //   PATCH  /api/notifications/:id/read     -> tandai satu notifikasi sudah dibaca
 //   DELETE /api/notifications/:id          -> hapus satu notifikasi milik pengguna
+// Notifikasi yang dihapus hanya ditandai (dihapus_pada), supaya sinkronisasi tidak membuatnya lagi.
 
 import { Router, Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
@@ -49,7 +50,7 @@ function bacaTanggalDanJam(req: Request): { tanggal: string; jamLokal: number } 
 
 async function hitungBelumDibaca(userId: number): Promise<number> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    'SELECT COUNT(*) AS total FROM notifikasi WHERE id_pengguna = ? AND sudah_dibaca = 0',
+    'SELECT COUNT(*) AS total FROM notifikasi WHERE id_pengguna = ? AND sudah_dibaca = 0 AND dihapus_pada IS NULL',
     [userId],
   );
   return Number(rows[0]?.total) || 0;
@@ -79,12 +80,12 @@ router.get('/', async (req: Request, res: Response) => {
   const sql = kategoriFilter
     ? `SELECT id_notifikasi, kunci_unik, kategori, tipe_ikon, judul, pesan, sudah_dibaca, dibuat_pada
          FROM notifikasi
-        WHERE id_pengguna = ? AND kategori = ?
+        WHERE id_pengguna = ? AND kategori = ? AND dihapus_pada IS NULL
         ORDER BY dibuat_pada DESC, id_notifikasi DESC
         LIMIT ?`
     : `SELECT id_notifikasi, kunci_unik, kategori, tipe_ikon, judul, pesan, sudah_dibaca, dibuat_pada
          FROM notifikasi
-        WHERE id_pengguna = ?
+        WHERE id_pengguna = ? AND dihapus_pada IS NULL
         ORDER BY dibuat_pada DESC, id_notifikasi DESC
         LIMIT ?`;
   const params = kategoriFilter ? [userId, kategoriFilter, MAKS_NOTIFIKASI] : [userId, MAKS_NOTIFIKASI];
@@ -136,6 +137,8 @@ router.post('/', async (req: Request, res: Response) => {
     resolvedIcon = iconType as TipeIkonNotifikasi;
   }
 
+  // Kunci yang sama dengan notifikasi yang sudah dihapus -> dihidupkan lagi sebagai notifikasi baru.
+  // dihapus_pada diubah paling akhir, karena dipakai dua baris di atasnya.
   const [result] = await pool.query<ResultSetHeader>(
     `INSERT INTO notifikasi (id_pengguna, kunci_unik, kategori, tipe_ikon, judul, pesan)
      VALUES (?, ?, ?, ?, ?, ?)
@@ -144,7 +147,10 @@ router.post('/', async (req: Request, res: Response) => {
        kategori = VALUES(kategori),
        tipe_ikon = VALUES(tipe_ikon),
        judul = VALUES(judul),
-       pesan = VALUES(pesan)`,
+       pesan = VALUES(pesan),
+       sudah_dibaca = IF(dihapus_pada IS NULL, sudah_dibaca, 0),
+       dibuat_pada = IF(dihapus_pada IS NULL, dibuat_pada, CURRENT_TIMESTAMP),
+       dihapus_pada = NULL`,
     [userId, key, category, resolvedIcon, title, message],
   );
 
@@ -188,7 +194,7 @@ router.patch('/:id/read', async (req: Request, res: Response) => {
   if (id === null) return res.status(404).json(TIDAK_DITEMUKAN);
 
   const [result] = await pool.query<ResultSetHeader>(
-    'UPDATE notifikasi SET sudah_dibaca = 1 WHERE id_notifikasi = ? AND id_pengguna = ?',
+    'UPDATE notifikasi SET sudah_dibaca = 1 WHERE id_notifikasi = ? AND id_pengguna = ? AND dihapus_pada IS NULL',
     [id, userId],
   );
   if (result.affectedRows === 0) return res.status(404).json(TIDAK_DITEMUKAN);
@@ -212,7 +218,8 @@ router.delete('/:id', async (req: Request, res: Response) => {
   if (id === null) return res.status(404).json(TIDAK_DITEMUKAN);
 
   const [result] = await pool.query<ResultSetHeader>(
-    'DELETE FROM notifikasi WHERE id_notifikasi = ? AND id_pengguna = ?',
+    `UPDATE notifikasi SET dihapus_pada = CURRENT_TIMESTAMP
+      WHERE id_notifikasi = ? AND id_pengguna = ? AND dihapus_pada IS NULL`,
     [id, userId],
   );
   if (result.affectedRows === 0) return res.status(404).json(TIDAK_DITEMUKAN);

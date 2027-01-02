@@ -6,16 +6,20 @@
 //   - Pengingat kontekstual HP (bahan kedaluwarsa, hidrasi, dll) tanpa spam duplikat
 //   - Sinkronisasi preferensi aktif/nonaktif dengan switch Notifications di halaman Profile
 //   - Pemetaan rute ketika pengguna menekan banner notifikasi di HP
+// Semua perubahan jadwal masuk satu antrean (enqueue), supaya pembatalan saat logout
+// selalu terjadi setelah penjadwalan yang masih berjalan.
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, SchedulableTriggerInputTypes } from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
+import type Ingredient from '@/models/Ingredient';
 import NotificationItem, { NotificationItemCategory } from '@/models/NotificationItem';
 import { addDays, startOfDay, toDateKey } from '@/utils/date';
 
 const ENABLED_STORAGE_KEY = 'maseh.notifications.enabled';
 const DELIVERED_STORAGE_KEY = 'maseh.notifications.delivered';
 const MAX_DELIVERED_KEYS = 80;
+const MAX_EXPIRY_REMINDERS = 40; // iOS hanya menyimpan 64 jadwal per aplikasi, termasuk pengingat harian
 const BRAND_ORANGE = '#FF6418';
 
 export type NotificationChannelId = NotificationItemCategory;
@@ -137,6 +141,14 @@ const storage = {
   },
 };
 
+let queue: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task);
+  queue = result.catch(() => {});
+  return result;
+}
+
 let handlerConfigured = false;
 
 export const isNativeNotificationSupported = () => Platform.OS === 'android' || Platform.OS === 'ios';
@@ -230,8 +242,14 @@ export async function scheduleDailyReminders(): Promise<number> {
   return scheduled;
 }
 
+// Dipanggil saat logout dan saat switch Notifications dimatikan
 export async function cancelAllDeviceReminders(): Promise<void> {
   if (!isNativeNotificationSupported()) return;
+  await enqueue(cancelAll);
+}
+
+async function cancelAll(): Promise<void> {
+  await cancelExpiryReminders().catch(() => {});
   await Notifications.cancelAllScheduledNotificationsAsync();
   await Notifications.setBadgeCountAsync(0).catch(() => {});
 }
@@ -244,14 +262,17 @@ export interface InitDeviceNotificationsResult {
 
 // Dipanggil saat aplikasi siap dan pengguna sudah login
 export async function initializeDeviceNotifications(): Promise<InitDeviceNotificationsResult> {
+  if (!isNativeNotificationSupported()) {
+    return { enabled: await getNotificationsEnabled(), granted: false, scheduledCount: 0 };
+  }
+  return enqueue(initialize);
+}
+
+async function initialize(): Promise<InitDeviceNotificationsResult> {
   const enabled = await getNotificationsEnabled();
   if (!enabled) {
-    await cancelAllDeviceReminders();
+    await cancelAll();
     return { enabled: false, granted: false, scheduledCount: 0 };
-  }
-
-  if (!isNativeNotificationSupported()) {
-    return { enabled: true, granted: false, scheduledCount: 0 };
   }
 
   configureNotificationHandler();
@@ -281,19 +302,28 @@ async function saveDeliveredKeys(keys: string[]): Promise<void> {
   await storage.set(DELIVERED_STORAGE_KEY, JSON.stringify(trimmed));
 }
 
+// Notifikasi boleh dikirim: switch di Profile aktif dan izin dari HP sudah diberikan
+async function canNotify(): Promise<boolean> {
+  if (!(await getNotificationsEnabled())) return false;
+  return (await Notifications.getPermissionsAsync()).status === 'granted';
+}
+
+// Judul yang sudah dikirim pengingat harian (mis. "Lunch picks are ready")
+const DAILY_REMINDER_TITLES = new Set(DAILY_REMINDER_SCHEDULES.map((item) => item.title));
+
 // Kirim notifikasi lokal ke HP untuk item belum dibaca yang baru muncul (mis. "Bayam expires tomorrow")
-// Tanpa spam: setiap kunci notifikasi hanya dikirim satu kali ke tray HP.
+// Tanpa spam: setiap kunci notifikasi hanya dikirim satu kali ke tray HP, dan yang sudah
+// ditangani pengingat harian tidak dikirim lagi.
 export async function syncContextualDeviceNotifications(
   items: NotificationItem[],
   unreadCount: number,
 ): Promise<number> {
   if (!isNativeNotificationSupported()) return 0;
+  return enqueue(() => syncContextual(items, unreadCount));
+}
 
-  const enabled = await getNotificationsEnabled();
-  if (!enabled) return 0;
-
-  const perm = await Notifications.getPermissionsAsync();
-  if (perm.status !== 'granted') return 0;
+async function syncContextual(items: NotificationItem[], unreadCount: number): Promise<number> {
+  if (!(await canNotify())) return 0;
 
   await Notifications.setBadgeCountAsync(Math.max(0, unreadCount)).catch(() => {});
 
@@ -302,7 +332,7 @@ export async function syncContextualDeviceNotifications(
 
   // Prioritaskan bahan yang hampir kedaluwarsa & pengingat penting belum dibaca
   const unreadToNotify = items.filter((item) => {
-    if (item.isRead) return false;
+    if (item.isRead || DAILY_REMINDER_TITLES.has(item.title)) return false;
     const dedupeKey = item.key ?? `id:${item.id}`;
     return !deliveredSet.has(dedupeKey);
   });
@@ -332,26 +362,93 @@ export async function syncContextualDeviceNotifications(
   return sent;
 }
 
-// Jadwalkan pengingat di HP saat pengguna menambah/mengedit bahan dengan tanggal kedaluwarsa
+const EXPIRY_IDENTIFIER = /^maseh-expiry-(.+)-(\d{4}-\d{2}-\d{2})$/;
+
+// Sama dengan kunci notifikasi di server (server/services/notifikasi.ts), supaya pengingat bahan
+// dan syncContextualDeviceNotifications tidak mengirim hal yang sama dua kali
+const expiryKey = (ingredientId: string, dateKey: string) => `expiry:${ingredientId}:${dateKey}`;
+
+// Batalkan pengingat bahan yang belum berbunyi (satu bahan, atau semua jika id kosong).
+// Kuncinya dihapus dari daftar terkirim, karena pengingatnya belum pernah tampil.
+async function cancelExpiryReminders(ingredientId?: string): Promise<void> {
+  const cancelled = new Set<string>();
+  for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
+    const match = EXPIRY_IDENTIFIER.exec(identifier);
+    if (!match || (ingredientId !== undefined && match[1] !== ingredientId)) continue;
+    await Notifications.cancelScheduledNotificationAsync(identifier);
+    cancelled.add(expiryKey(match[1], match[2]));
+  }
+  if (cancelled.size === 0) return;
+  await saveDeliveredKeys((await readDeliveredKeys()).filter((key) => !cancelled.has(key)));
+}
+
+// Dipanggil setelah bahan dihapus
+export async function cancelIngredientExpiryReminder(ingredientId: string): Promise<void> {
+  if (!isNativeNotificationSupported()) return;
+  await enqueue(() => cancelExpiryReminders(ingredientId));
+}
+
+// Pengingat berbunyi sehari sebelum kedaluwarsa, jam 09:00
+function expiryReminderDate(expiryDate: Date): Date {
+  const date = addDays(startOfDay(expiryDate), -1);
+  date.setHours(9, 0, 0, 0);
+  return date;
+}
+
+// Jadwalkan pengingat di HP setelah bahan disimpan. Jadwal lama bahan itu dibatalkan dulu,
+// karena tanggal kedaluwarsanya bisa diubah atau dikosongkan.
 export async function scheduleIngredientExpiryReminder(
   ingredientId: string,
   ingredientName: string,
   expiryDate: Date | null,
   now: Date = new Date(),
 ): Promise<boolean> {
-  if (!isNativeNotificationSupported() || !expiryDate) return false;
-  if (!(await getNotificationsEnabled())) return false;
+  if (!isNativeNotificationSupported()) return false;
+  return enqueue(async () => {
+    await cancelExpiryReminders(ingredientId);
+    if (!expiryDate || !(await canNotify())) return false;
+    return scheduleExpiry(ingredientId, ingredientName, expiryDate, now);
+  });
+}
 
-  const perm = await Notifications.getPermissionsAsync();
-  if (perm.status !== 'granted') return false;
+// Samakan jadwal di HP dengan daftar bahan di server: setelah login, saat aplikasi dibuka, dan saat
+// switch Notifications dinyalakan lagi. Bahan yang waktu pengingatnya sudah lewat dilewati,
+// karena dikirim oleh syncContextualDeviceNotifications.
+export async function restoreIngredientExpiryReminders(
+  ingredients: Pick<Ingredient, 'id' | 'name' | 'expiryDate'>[],
+  now: Date = new Date(),
+): Promise<number> {
+  if (!isNativeNotificationSupported()) return 0;
+  return enqueue(async () => {
+    await cancelExpiryReminders();
+    if (!(await canNotify())) return 0;
 
-  const reminderDate = addDays(startOfDay(expiryDate), -1);
-  reminderDate.setHours(9, 0, 0, 0);
+    const upcoming = ingredients
+      .flatMap(({ id, name, expiryDate }) => (expiryDate ? [{ id, name, expiryDate }] : []))
+      .filter((item) => expiryReminderDate(item.expiryDate).getTime() > now.getTime())
+      .sort((a, b) => a.expiryDate.getTime() - b.expiryDate.getTime())
+      .slice(0, MAX_EXPIRY_REMINDERS);
+    for (const item of upcoming) await scheduleExpiry(item.id, item.name, item.expiryDate, now);
+    return upcoming.length;
+  });
+}
+
+async function scheduleExpiry(
+  ingredientId: string,
+  ingredientName: string,
+  expiryDate: Date,
+  now: Date,
+): Promise<boolean> {
+  const reminderDate = expiryReminderDate(expiryDate);
 
   const todayStart = startOfDay(now);
   const expiryStart = startOfDay(expiryDate);
   const diffDays = Math.round((expiryStart.getTime() - todayStart.getTime()) / 86_400_000);
   if (diffDays < 0) return false;
+
+  const key = expiryKey(ingredientId, toDateKey(expiryDate));
+  const delivered = await readDeliveredKeys();
+  const markDelivered = () => saveDeliveredKeys([...delivered.filter((item) => item !== key), key]);
 
   const identifier = `maseh-expiry-${ingredientId}-${toDateKey(expiryDate)}`;
   const title =
@@ -359,7 +456,8 @@ export async function scheduleIngredientExpiryReminder(
   const body = "Use it in today's meal so it won't go to waste.";
 
   if (reminderDate.getTime() <= now.getTime()) {
-    // Kedaluwarsa hari ini atau besok -> langsung kirim pengingat
+    // Kedaluwarsa hari ini atau besok -> langsung kirim pengingat, kecuali sudah pernah dikirim
+    if (delivered.includes(key)) return false;
     await Notifications.scheduleNotificationAsync({
       identifier,
       content: {
@@ -371,6 +469,7 @@ export async function scheduleIngredientExpiryReminder(
       },
       trigger: Platform.OS === 'android' ? { channelId: 'reminders' } : null,
     });
+    await markDelivered();
     return true;
   }
 
@@ -389,6 +488,7 @@ export async function scheduleIngredientExpiryReminder(
       date: reminderDate,
     },
   });
+  await markDelivered();
   return true;
 }
 
