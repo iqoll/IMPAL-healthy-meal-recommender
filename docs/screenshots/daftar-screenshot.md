@@ -13,6 +13,7 @@ Semua screenshot diambil pada 25 Desember 2026 pukul 10.18–10.36 WIB, dengan c
 - Pengecualian lain: dua belas screenshot DUPL-01 baru (`_34`, `_36` sampai `_41`, dan `_51` sampai `_55`) diambil 1 Januari 2027 pukul 19.08–19.12 WIB pada kode `561c54c` (tombol Log In, Forgot Password, OTP login perangkat baru). Screenshot DUPL-01 lama juga diambil ulang saat itu. Tampilannya sama; hanya angka hitung mundur di `_02`, `_17`, `_18`, dan `_19` yang berbeda, jadi file lama tidak diganti.
 - Pengecualian lain: sebelas screenshot DUPL-12 (onboarding) diambil 2 Januari 2027 pukul 05.53–05.54 WIB pada kode `fce53fc` (hasil merge onboarding dan lupa password). `DUPL-01_02` dan `DUPL-01_27b` diganti lagi pada uji yang sama (05.51–05.53), karena setelah Sign Up aplikasi kini pindah ke Login.
 - Pengecualian lain: enam screenshot DUPL-13 (Send Feedback) diambil 2 Januari 2027 pukul 17.30–17.31 WIB pada kode `36156ae` (branch `feat/feedback`; file kodenya terakhir diubah 17.29, sebelum screenshot diambil). `DUPL-13_02` dan `DUPL-13_05` diganti pukul 18.10 pada kode yang sama, setelah skrip uji diubah supaya dialog sukses digambar ulang.
+- Pengecualian lain: `DUPL-10_03` diganti 2 Januari 2027 pukul 18.22 WIB pada kode `main` `c721c36` (setelah `weight-update` dan `feat/feedback` digabung). Screenshot 25 Des menangkap layar "Bundling… app/feedback.tsx", yaitu sebelum halaman Feedback selesai dimuat. Screenshot lain juga diambil ulang pada uji itu (18.18–18.28), tetapi tidak diganti. Yang berbeda hanya tanggal, angka kode OTP, hitung mundur, posisi spinner, atau hal yang ditambahkan sesudah screenshot lama diambil: baris Gender di `DUPL-07_05`, dan petunjuk di kolom Calories Goal di `DUPL-11_02` dan `DUPL-11_03`.
 
 Detail butir uji ada di [../log-uji.md](../log-uji.md).
 
@@ -139,7 +140,7 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-10_01.png | DUPL-10 no. 1 | Ikon lonceng: halaman Notification, chip All aktif (oranye), "No notifications yet" |
 | DUPL-10_01b.png | DUPL-10 no. 1 | Chip Meals diketuk: Meals aktif, All tidak, "No meals notifications yet" |
 | DUPL-10_02.png | DUPL-10 no. 2 | Ikon profil: halaman Profile dengan menu Personal Details |
-| DUPL-10_03.png | DUPL-10 no. 3 | Menu Feedback di Profile: halaman Feedback (`/feedback`) |
+| DUPL-10_03.png | DUPL-10 no. 3 | Menu Feedback di Profile: halaman Send Feedback (`/feedback`) dengan kolom teks kosong dan tombol "Send feedback" yang masih nonaktif (diambil 2 Jan 2027) |
 | DUPL-10_04.png | DUPL-10 no. 4 | Tab Health: bagian Hydration tampil |
 | DUPL-10_05.png | DUPL-10 no. 5 | Tab Meals: "My meals of the day" tampil |
 | DUPL-11_01.png | DUPL-11 no. 1 | Personal Details akun baru `tes-pd-1`: Diet Goal, Age, Gender, dan Activity Level berisi "-" |
