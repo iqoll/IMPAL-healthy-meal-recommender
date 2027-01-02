@@ -21,6 +21,7 @@ import weightRouter from './routes/weight';
 import hydrationRouter from './routes/hydration';
 import preferencesRouter from './routes/preferences';
 import feedbackRouter from './routes/feedback';
+import notificationsRouter from './routes/notifications';
 import { cekMigrasi } from './database/cekMigrasi';
 import { modeEmail } from './services/email';
 
@@ -64,6 +65,7 @@ app.use('/api/weight', weightRouter);
 app.use('/api/hydration', hydrationRouter);
 app.use('/api/preferences', preferencesRouter);
 app.use('/api/feedback', feedbackRouter);
+app.use('/api/notifications', notificationsRouter);
 
 // ============================================================
 // Global error handler (tangkap error yang tidak tertangani)

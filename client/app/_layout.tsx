@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Notifications from 'expo-notifications';
 import { loadSession, useSession } from '@/services/session';
+import {
+  configureNotificationHandler,
+  initializeDeviceNotifications,
+  isNativeNotificationSupported,
+  resolveNotificationRoute,
+  syncContextualDeviceNotifications,
+} from '@/services/deviceNotifications';
+import { fetchNotifications, setUnreadNotificationCount } from '@/services/notifications';
 import AppSplash, { SPLASH_DURATION } from '@/components/AppSplash';
 import {
   useFonts,
@@ -16,6 +25,8 @@ import {
 
 // Mencegah splash screen tertutup otomatis sebelum font selesai dimuat
 SplashScreen.preventAutoHideAsync();
+// Tampilkan banner & suara notifikasi lokal HP walau aplikasi sedang terbuka
+configureNotificationHandler();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -32,6 +43,31 @@ export default function RootLayout() {
   useEffect(() => {
     loadSession();
   }, []);
+
+  // Inisialisasi notifikasi HP (jadwal pengingat harian) & sinkronkan notifikasi terbaru saat sudah login
+  useEffect(() => {
+    if (!session || session.needsOnboarding) {
+      setUnreadNotificationCount(0);
+      return;
+    }
+
+    initializeDeviceNotifications().catch(() => {});
+    fetchNotifications('all')
+      .then(({ notifications, unreadCount }) =>
+        syncContextualDeviceNotifications(notifications, unreadCount),
+      )
+      .catch(() => {});
+  }, [session]);
+
+  // Saat pengguna menekan banner notifikasi di HP, buka halaman tujuan
+  useEffect(() => {
+    if (!isNativeNotificationSupported() || !session || session.needsOnboarding) return;
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const target = resolveNotificationRoute(response.notification.request.content.data);
+      if (target) router.push(target);
+    });
+    return () => subscription.remove();
+  }, [session]);
 
   // Splash tampil minimal selama SPLASH_DURATION
   const [minTimeDone, setMinTimeDone] = useState(false);
