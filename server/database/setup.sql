@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS `feedback` (
   `id_pengguna` int(11) NOT NULL,
   `kategori` varchar(30) DEFAULT NULL,
   `pesan` text NOT NULL,
+  `rating` tinyint(4) DEFAULT NULL,
   `dibuat_pada` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id_feedback`),
   KEY `fk_feedback_pengguna` (`id_pengguna`),

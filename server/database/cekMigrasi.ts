@@ -16,6 +16,7 @@ const KOLOM_WAJIB = [
   { file: '004-otp.sql', tabel: 'kode_otp', kolom: 'kode_hash' },
   { file: '004-otp.sql', tabel: 'login_gagal', kolom: 'terkunci_sampai' },
   { file: '005-perangkat.sql', tabel: 'perangkat_tepercaya', kolom: 'token_hash' },
+  { file: '006-feedback.sql', tabel: 'feedback', kolom: 'rating' },
 ];
 
 export async function cekMigrasi() {

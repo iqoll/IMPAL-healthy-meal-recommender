@@ -38,6 +38,7 @@ npm run e2e -- meals --docs    # screenshot langsung menimpa docs/screenshots
 | `perangkat` | DUPL-01 no. 51–60 | Kode OTP login dari perangkat baru, perangkat diingat 30 hari, dicabut saat reset password (butuh `EMAIL_FOLDER`) |
 | `onboarding` | DUPL-12 | Onboarding akun baru setelah kode OTP: isi, Back, Skip, target kalori (butuh `EMAIL_FOLDER`) |
 | `navigasi` | DUPL-10 | Lonceng (Notification), profil, Feedback, tab |
+| `feedback` | DUPL-13 | Send Feedback tersimpan di tabel `feedback`, tombol diketuk dua kali, server mati (teks tetap ada), nilai tidak valid lewat API |
 | `profil` | DUPL-11 | Personal Details: Age, Gender, Diet Goal, Activity Level (validasi, simpan, muat ulang, kosongkan) |
 | `meals` | DUPL-03, 04, 06 | Catat, edit, hapus makanan; riwayat per tanggal & Calendar |
 | `target` | DUPL-07, 08 | Target kalori & nutrisi, target hidrasi & catat minum |
