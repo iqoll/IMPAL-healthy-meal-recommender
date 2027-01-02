@@ -148,4 +148,35 @@ module.exports = async (h) => {
   h.ok('DUPL-12_15', 'hanya alergi yang diisi -> tersimpan, profil tidak diubah', f3.alergi === 'Susu' && !f3.jenis_diet && !s.hit['PUT /api/profile'], JSON.stringify(f3));
   await s.T('Next').click(); await s.T('Start Now').waitFor(); await s.shot('DUPL-12_12b');
   await s.b.close();
+
+  // ================= Keyboard terbuka =================
+  // Browser tidak punya keyboard HP, jadi layar dipendekkan saat kolom sedang aktif.
+  // 370 = sisa layar Samsung A55 (832 dp) setelah dikurangi keyboard, status bar, dan tombol navigasi.
+  s = await h.buka({ width: 384, height: 752, sesi: { ...sesi, needsOnboarding: true } });
+  await s.p.goto(h.APP + '/', { timeout: 200000 }); await s.T('Skip').waitFor({ timeout: 90000 }); await s.wait(400);
+  const ketik = async (label, isi, tinggi) => {
+    await s.p.setViewportSize({ width: 384, height: 752 }); await s.wait(400);
+    await s.L(label).click(); await s.p.setViewportSize({ width: 384, height: tinggi }); await s.wait(800);
+    const kolom = await s.L(label).boundingBox(), skip = await s.T('Skip').boundingBox();
+    // Benar-benar kelihatan: elemen teratas di tengah kolom adalah kolom itu sendiri
+    const terlihat = await s.L(label).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.top + 2, r.bottom - 2].every((y) => document.elementFromPoint(r.left + 20, y) === el);
+    });
+    await s.shot(`DUPL-12_16_${label.split(' ')[0]}_${tinggi}`);
+    await s.p.keyboard.type(isi);
+    return { ok: terlihat && kolom.y > skip.y + skip.height, ket: `${label}@${tinggi}: y ${Math.round(kolom.y)}, terlihat ${terlihat}` };
+  };
+  const k1 = [];
+  for (const tinggi of [370, 300]) for (const label of ['Birthday', 'Height', 'Weight']) k1.push(await ketik(label, '', tinggi));
+  h.ok('DUPL-12_16', 'keyboard terbuka di langkah data tubuh -> kolom yang diketik tetap terlihat', k1.every((k) => k.ok), k1.map((k) => k.ket).join(' | '));
+  await s.p.setViewportSize({ width: 384, height: 752 }); await s.wait(300);
+  const next = await s.T('Next').boundingBox();
+  for (let i = 0; i < 4; i++) { await s.T('Skip').click(); await s.wait(300); }
+  await s.T('Anything we should avoid?').waitFor();
+  const k2 = [];
+  for (const tinggi of [370, 300]) for (const label of ['Allergens', 'Disliked Ingredients']) k2.push(await ketik(label, 'Susu', tinggi));
+  h.ok('DUPL-12_17', 'keyboard terbuka di langkah alergi -> kolom yang diketik tetap terlihat, Next kembali ke bawah layar setelah keyboard ditutup',
+    k2.every((k) => k.ok) && next.y > 600, k2.map((k) => k.ket).join(' | ') + ` | Next y ${Math.round(next.y)}`);
+  await s.b.close();
 };

@@ -3,8 +3,8 @@
 // Splash -> data tubuh -> tujuan -> gender -> preferensi makanan -> alergi & bahan yang tidak disukai
 // -> target kalori -> Start Now -> Home.
 // Skip mengosongkan langkah itu lalu lanjut. Jawaban disimpan sekaligus sebelum target kalori tampil.
-import { ComponentRef, useEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppSplash, { SPLASH_DURATION } from '@/components/AppSplash';
 import OnboardingButton from '@/components/onboarding/OnboardingButton';
@@ -28,12 +28,14 @@ import {
   validateBody,
   validateFoodTexts,
 } from '@/models/Onboarding';
+import { useScrollToInput } from '@/hooks/useScrollToInput';
 import type { PreferenceTextField } from '@/models/FoodPreferences';
 import type { Gender, PersonalDetailsJSON } from '@/models/PersonalDetails';
 import { ApiError, ERROR_TEXT } from '@/services/api';
 import { saveOnboarding } from '@/services/onboarding';
 import { finishOnboarding } from '@/services/session';
 import { Text } from '@/shared/AppText';
+import KeyboardSafeView from '@/shared/KeyboardSafeView';
 import { colors, fonts } from '@/styles/global';
 import { showError } from '@/utils/confirm';
 
@@ -77,13 +79,16 @@ export default function OnboardingScreen() {
   const [errors, setErrors] = useState<BodyErrors & FoodTextErrors>({});
   const [profile, setProfile] = useState<PersonalDetailsJSON | null>(null);
   const [saving, setSaving] = useState(false);
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const { scrollRef, contentRef, onScrollLayout, onInputFocus, resetScroll } = useScrollToInput();
   const savingRef = useRef(false); // Mencegah simpan ganda saat tombol ditekan dua kali
 
   useEffect(() => {
     const timer = setTimeout(() => setStep(BODY), SPLASH_DURATION);
     return () => clearTimeout(timer);
   }, []);
+
+  // Setiap langkah dimulai dari atas
+  useEffect(resetScroll, [step, resetScroll]);
 
   const goBack = () => {
     if (!savingRef.current) setStep((current) => Math.max(BODY, current - 1));
@@ -134,7 +139,10 @@ export default function OnboardingScreen() {
     if (step === BODY || step === AVOID) {
       const found = step === BODY ? validateBody(form) : validateFoodTexts(form);
       setErrors(found);
-      if (Object.keys(found).length > 0) return;
+      if (Object.keys(found).length > 0) {
+        Keyboard.dismiss(); // Supaya semua pesan error terlihat
+        return;
+      }
     }
     goNext();
   };
@@ -165,8 +173,17 @@ export default function OnboardingScreen() {
 
   const nextDisabled = (step === GOAL && !form.goal) || (step === GENDER && !form.gender);
 
+  const footer = (
+    <View style={[styles.footer, { paddingBottom: insets.bottom + 32 }]}>
+      <OnboardingButton label="Next" onPress={handleNext} disabled={nextDisabled} busy={saving} />
+    </View>
+  );
+  // Di langkah yang diketik, Next ikut tergulir bersama isi. Kalau menempel di atas keyboard,
+  // tombol dan jaraknya memakan ruang sehingga kolom yang sedang diketik tidak terlihat.
+  const typing = step === BODY || step === AVOID;
+
   return (
-    <KeyboardAvoidingView style={styles.container} behavior="padding">
+    <KeyboardSafeView style={styles.container}>
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <OnboardingHeader
           step={step}
@@ -183,95 +200,101 @@ export default function OnboardingScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        onLayout={onScrollLayout}
       >
-        <Text style={styles.title}>{TITLES[step]}</Text>
+        <View ref={contentRef} style={styles.body} collapsable={false}>
+          <Text style={styles.title}>{TITLES[step]}</Text>
 
-        {step === BODY ? (
-          <View style={styles.list}>
-            <InputCard
-              icon="calendar-month-outline"
-              iconColor={colors.primary}
-              label="Birthday"
-              placeholder="DD/MM/YYYY"
-              keyboardType="number-pad"
-              value={form.birthday}
-              onChangeText={(text) => changeText('birthday', formatBirthday(text))}
-              error={errors.birthday}
-            />
-            <InputCard
-              icon="ruler"
-              iconColor={colors.time}
-              label="Height"
-              placeholder="0 cm"
-              unit="cm"
-              keyboardType="decimal-pad"
-              value={form.heightCm}
-              onChangeText={(text) => changeText('heightCm', cleanNumber(text))}
-              error={errors.heightCm}
-            />
-            <InputCard
-              icon="dumbbell"
-              iconColor="#3B6FD4"
-              label="Weight"
-              placeholder="0 kg"
-              unit="kg"
-              keyboardType="decimal-pad"
-              value={form.weightKg}
-              onChangeText={(text) => changeText('weightKg', cleanNumber(text))}
-              error={errors.weightKg}
-            />
-          </View>
-        ) : null}
-
-        {step === GOAL ? (
-          <View style={styles.list}>
-            {GOALS.map((goal) => (
-              <ChoiceCard
-                key={goal}
-                icon={GOAL_ICONS[goal]}
-                label={goal}
-                selected={form.goal === goal}
-                onPress={() => setForm((prev) => ({ ...prev, goal }))}
+          {step === BODY ? (
+            <View style={styles.list}>
+              <InputCard
+                icon="calendar-month-outline"
+                iconColor={colors.primary}
+                label="Birthday"
+                placeholder="DD/MM/YYYY"
+                keyboardType="number-pad"
+                value={form.birthday}
+                onChangeText={(text) => changeText('birthday', formatBirthday(text))}
+                error={errors.birthday}
+                onFocus={onInputFocus}
               />
-            ))}
-          </View>
-        ) : null}
-
-        {step === GENDER ? (
-          <View style={styles.genderRow}>
-            {GENDERS.map(({ value, label, icon }) => (
-              <ChoiceCard
-                key={value}
-                tall
-                icon={icon}
-                label={label}
-                selected={form.gender === value}
-                onPress={() => setForm((prev) => ({ ...prev, gender: value }))}
+              <InputCard
+                icon="ruler"
+                iconColor={colors.time}
+                label="Height"
+                placeholder="0 cm"
+                unit="cm"
+                keyboardType="decimal-pad"
+                value={form.heightCm}
+                onChangeText={(text) => changeText('heightCm', cleanNumber(text))}
+                error={errors.heightCm}
+                onFocus={onInputFocus}
               />
-            ))}
-          </View>
-        ) : null}
+              <InputCard
+                icon="dumbbell"
+                iconColor="#3B6FD4"
+                label="Weight"
+                placeholder="0 kg"
+                unit="kg"
+                keyboardType="decimal-pad"
+                value={form.weightKg}
+                onChangeText={(text) => changeText('weightKg', cleanNumber(text))}
+                error={errors.weightKg}
+                onFocus={onInputFocus}
+              />
+            </View>
+          ) : null}
 
-        {step === FOOD ? (
-          <FoodChoices value={form.food} onChange={(food) => setForm((prev) => ({ ...prev, food }))} />
-        ) : null}
+          {step === GOAL ? (
+            <View style={styles.list}>
+              {GOALS.map((goal) => (
+                <ChoiceCard
+                  key={goal}
+                  icon={GOAL_ICONS[goal]}
+                  label={goal}
+                  selected={form.goal === goal}
+                  onPress={() => setForm((prev) => ({ ...prev, goal }))}
+                />
+              ))}
+            </View>
+          ) : null}
 
-        {step === AVOID ? (
-          <FoodToAvoid
-            values={form}
-            errors={errors}
-            onChange={changeText}
-            onFocusLast={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250)}
-          />
-        ) : null}
+          {step === GENDER ? (
+            <View style={styles.genderRow}>
+              {GENDERS.map(({ value, label, icon }) => (
+                <ChoiceCard
+                  key={value}
+                  tall
+                  icon={icon}
+                  label={label}
+                  selected={form.gender === value}
+                  onPress={() => setForm((prev) => ({ ...prev, gender: value }))}
+                />
+              ))}
+            </View>
+          ) : null}
 
-        {step === RESULT ? <OnboardingResult profile={profile} /> : null}
+          {step === FOOD ? (
+            <FoodChoices value={form.food} onChange={(food) => setForm((prev) => ({ ...prev, food }))} />
+          ) : null}
+
+          {step === AVOID ? (
+            <FoodToAvoid
+              values={form}
+              errors={errors}
+              onChange={changeText}
+              onFocus={onInputFocus}
+            />
+          ) : null}
+
+          {step === RESULT ? <OnboardingResult profile={profile} /> : null}
+        </View>
+
+        {typing ? footer : null}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 32 }]}>
-        <OnboardingButton label="Next" onPress={handleNext} disabled={nextDisabled} busy={saving} />
-      </View>
-    </KeyboardAvoidingView>
+      {typing ? null : footer}
+    </KeyboardSafeView>
   );
 }
 
@@ -287,6 +310,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    flexGrow: 1,
+  },
+  body: {
+    flexGrow: 1, // Mendorong Next ke bawah layar saat isinya pendek
     paddingHorizontal: 38,
     paddingTop: 40,
     paddingBottom: 24,
