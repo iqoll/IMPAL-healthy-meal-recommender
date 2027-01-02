@@ -43,7 +43,9 @@ module.exports = async (h) => {
   h.ok('DUPL-13_02', 'kirim -> "sudah terkirim", kembali ke Profile, 1 baris di tabel',
     /Terima kasih!/.test(s.dlg) && /sudah terkirim/.test(s.dlg) && r2.length === 1 && r2[0].pesan === M1 && r2[0].kategori === null && r2[0].rating === null,
     `dialog="${s.dlg.replace(/\n+/g, ' / ')}", url=${p.url()}, DB: ${ringkas(r2)}`);
-  await s.shot('DUPL-13_02');
+  // Di web dialog sukses menahan halaman sampai OK, jadi tidak bisa difoto saat tampil.
+  // Teksnya digambar ulang di atas halaman tujuan (Profile) supaya hasil suksesnya terlihat.
+  await s.shotDlg('DUPL-13_02');
 
   // 3. Tombol diketuk dua kali cepat saat request diperlambat -> hanya 1 request, 1 baris baru
   await bukaFeedback();
@@ -85,7 +87,7 @@ module.exports = async (h) => {
   h.ok('DUPL-13_05', 'server hidup lagi -> kirim ulang teks yang sama, tersimpan',
     /sudah terkirim/.test(s.dlg) && r5.length === 3 && r5[2].pesan === M3,
     `dialog="${s.dlg.replace(/\n+/g, ' / ')}", url=${p.url()}, DB: ${ringkas(r5)}`);
-  await s.shot('DUPL-13_05');
+  await s.shotDlg('DUPL-13_05');
   await s.b.close();
 
   // ---- Lewat API

@@ -12,7 +12,7 @@ Semua screenshot diambil pada 25 Desember 2026 pukul 10.18–10.36 WIB, dengan c
 - Pengecualian lain: `DUPL-01_02`, `DUPL-01_03`, dan sembilan screenshot DUPL-01 baru (`_12` sampai `_30`) diambil 1 Januari 2027 pukul 16.47–16.49 WIB pada kode `c4aff35` (OTP verifikasi email, aturan password, batas login gagal). Tujuh screenshot DUPL-01 lainnya juga diambil ulang saat itu, dan hasilnya sama persis dengan screenshot 25 Des.
 - Pengecualian lain: dua belas screenshot DUPL-01 baru (`_34`, `_36` sampai `_41`, dan `_51` sampai `_55`) diambil 1 Januari 2027 pukul 19.08–19.12 WIB pada kode `561c54c` (tombol Log In, Forgot Password, OTP login perangkat baru). Screenshot DUPL-01 lama juga diambil ulang saat itu. Tampilannya sama; hanya angka hitung mundur di `_02`, `_17`, `_18`, dan `_19` yang berbeda, jadi file lama tidak diganti.
 - Pengecualian lain: sebelas screenshot DUPL-12 (onboarding) diambil 2 Januari 2027 pukul 05.53–05.54 WIB pada kode `fce53fc` (hasil merge onboarding dan lupa password). `DUPL-01_02` dan `DUPL-01_27b` diganti lagi pada uji yang sama (05.51–05.53), karena setelah Sign Up aplikasi kini pindah ke Login.
-- Pengecualian lain: enam screenshot DUPL-13 (Send Feedback) diambil 2 Januari 2027 pukul 17.30–17.31 WIB pada kode `36156ae` (branch `feat/feedback`; file kodenya terakhir diubah 17.29, sebelum screenshot diambil).
+- Pengecualian lain: enam screenshot DUPL-13 (Send Feedback) diambil 2 Januari 2027 pukul 17.30–17.31 WIB pada kode `36156ae` (branch `feat/feedback`; file kodenya terakhir diubah 17.29, sebelum screenshot diambil). `DUPL-13_02` dan `DUPL-13_05` diganti pukul 18.10 pada kode yang sama, setelah skrip uji diubah supaya dialog sukses digambar ulang.
 
 Detail butir uji ada di [../log-uji.md](../log-uji.md).
 
@@ -161,9 +161,9 @@ Detail butir uji ada di [../log-uji.md](../log-uji.md).
 | DUPL-12_12b.png | DUPL-12 no. 12 | Layar 360×640: layar Start Now tampil utuh |
 | DUPL-13_01.png | DUPL-13 no. 1 | Halaman Send Feedback dengan kolom berisi 3 spasi: tombol "Send feedback" pucat (nonaktif) |
 | DUPL-13_02a.png | DUPL-13 no. 2 | Pesan "Tes feedback: halaman Health mudah dipakai." sudah diketik, sebelum tap Send feedback |
-| DUPL-13_02.png | DUPL-13 no. 2 | Setelah terkirim: kembali ke halaman Profile akun "Tes Feedback". Dialog "Terima kasih! / Feedback kamu sudah terkirim." muncul sebelumnya, tetapi tidak digambar ulang karena halamannya sudah berganti |
+| DUPL-13_02.png | DUPL-13 no. 2 | Setelah terkirim: "Terima kasih! / Feedback kamu sudah terkirim." di atas halaman Profile akun "Tes Feedback" **(dialog digambar ulang)**. Di aplikasi, dialog ini muncul lebih dulu; setelah OK ditekan, aplikasi kembali ke Profile |
 | DUPL-13_03.png | DUPL-13 no. 3 | Setelah double click saat request diperlambat: tombol berisi spinner, pesan "Tes feedback: double click." masih tampil |
 | DUPL-13_04.png | DUPL-13 no. 4 | Server mati: "Gagal mengirim / Feedback belum terkirim. Gagal terhubung ke server. Pastikan backend aktif.", teks di kolom tetap ada **(dialog digambar ulang)** |
-| DUPL-13_05.png | DUPL-13 no. 5 | Setelah server bisa dihubungi lagi dan teks yang sama dikirim ulang: kembali ke halaman Profile (dialog sukses tidak digambar ulang) |
+| DUPL-13_05.png | DUPL-13 no. 5 | Setelah server bisa dihubungi lagi dan teks yang sama dikirim ulang: "Terima kasih! / Feedback kamu sudah terkirim." di atas halaman Profile **(dialog digambar ulang)** |
 
 Butir yang diuji lewat API (kolom Screenshot "– (uji API)" di log) tidak punya screenshot karena tidak ada tampilan layarnya.
