@@ -130,9 +130,12 @@ export default function BottomSheet({
     if (dismissible) onBackPress();
   };
 
+  // Saat tertutup penuh, jangan render Modal & isi sheet di memory
+  if (!mounted) return null;
+
   return (
     <Modal
-      visible={mounted}
+      visible
       transparent
       animationType="none"
       statusBarTranslucent
