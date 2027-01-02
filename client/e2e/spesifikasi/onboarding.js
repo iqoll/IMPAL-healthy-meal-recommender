@@ -5,6 +5,9 @@ module.exports = async (h) => {
   const profil = (email) => h.db(`select pr.usia, pr.jenis_kelamin, pr.tinggi_cm, pr.berat_kg, pr.tujuan
     from pengguna p left join profil pr on pr.id_pengguna = p.id_pengguna where p.email='${email}'`)[0];
 
+  const makanan = (email) => h.db(`select f.jenis_diet, f.masakan_favorit, f.alergi, f.bahan_tidak_disukai
+    from pengguna p left join preferensi f on f.id_pengguna = p.id_pengguna where p.email='${email}'`)[0];
+
   // Daftar lewat API, lalu login di layar sampai onboarding tampil
   const mulai = async (email, nama) => {
     h.catatAkun(email);
@@ -61,10 +64,20 @@ module.exports = async (h) => {
     masihTerpilih === 'true' && await s.L('Birthday').inputValue() === '28/05/1996', `tujuan terpilih: ${masihTerpilih}`);
   await s.T('Next').click(); await s.T("What's your main goal?").waitFor(); await s.T('Next').click(); await s.T('Identify your gender').waitFor();
 
-  await s.L('Male').click(); await s.shot('DUPL-12_07');
+  await s.L('Male').click(); await s.shot('DUPL-12_07a'); await s.T('Next').click(); await s.T('What do you like to eat?').waitFor();
+
+  // Preferensi makanan, alergi, dan bahan yang tidak disukai
+  for (const c of ['Vegan', 'Keto', 'Keto', 'Indonesian', 'Thai']) await s.T(c).click(); // Keto ditekan 2x = batal
+  await s.shot('DUPL-12_13'); await s.T('Next').click(); await s.T('Anything we should avoid?').waitFor();
+  await s.L('Allergens').fill('x'.repeat(51)); await s.T('Next').click(); await s.wait(400);
+  const b14 = await s.body();
+  h.ok('DUPL-12_14', 'nama bahan lebih dari 50 karakter -> ditolak, tetap di langkah alergi',
+    b14.includes('Each item max 50 characters') && b14.includes('Anything we should avoid?') && !s.hit['PUT /api/preferences']);
+  await s.L('Allergens').fill('Udang, kacang tanah,, udang'); await s.L('Disliked Ingredients').fill('Pare');
+  await s.shot('DUPL-12_07');
   s.dlg = ''; s.offline = true; await s.T('Next').click(); await s.wait(1200);
-  h.ok('DUPL-12_07', 'server mati saat menyimpan -> pesan gagal, tetap di langkah gender, data belum tersimpan',
-    /Gagal terhubung/.test(s.dlg) && await s.T('Identify your gender').count() === 1 && profil(A).usia === null, s.dlg);
+  h.ok('DUPL-12_07', 'server mati saat menyimpan -> pesan gagal, tetap di langkah alergi, data belum tersimpan',
+    /Gagal terhubung/.test(s.dlg) && await s.T('Anything we should avoid?').count() === 1 && profil(A).usia === null && makanan(A).alergi === null, s.dlg);
   s.offline = false;
 
   await s.T('Next').dblclick(); await s.p.getByText('goal you are going to crush').waitFor(); await s.wait(600);
@@ -78,11 +91,15 @@ module.exports = async (h) => {
       d.tujuan === 'Lose Weight' && b8.includes(tampil) && s.hit['PUT /api/profile'] === 1,
     `${JSON.stringify(d)} | target ${tampil} | PUT ${s.hit['PUT /api/profile']}x`);
   await s.shot('DUPL-12_08');
+  const f = makanan(A);
+  h.ok('DUPL-12_13', 'diets, cuisines, alergi, dan bahan tidak disukai tersimpan (duplikat dibuang)',
+    f.jenis_diet === 'Vegan' && /^Indonesian,\s*Thai$/.test(f.masakan_favorit) && /^Udang,\s*kacang tanah$/.test(f.alergi) &&
+      f.bahan_tidak_disukai === 'Pare' && s.hit['PUT /api/preferences'] === 1, `${JSON.stringify(f)} | PUT ${s.hit['PUT /api/preferences']}x`);
 
   // Aplikasi ditutup sebelum selesai: onboarding tampil lagi; setelah selesai tidak tampil lagi
   await s.p.reload(); await s.T('Tell me about yourself!').waitFor({ timeout: 90000 }); await s.wait(600);
-  for (let i = 0; i < 3; i++) { await s.T('Skip').click(); await s.wait(700); }
-  const masih = (await s.body()).includes(tampil) && profil(A).tujuan === 'Lose Weight';
+  for (let i = 0; i < 5; i++) { await s.T('Skip').click(); await s.wait(700); }
+  const masih = (await s.body()).includes(tampil) && profil(A).tujuan === 'Lose Weight' && makanan(A).alergi === f.alergi;
   await s.T('Next').click(); await s.T('Start Now').waitFor(); await s.shot('DUPL-12_09');
   const belumHome = s.p.url().endsWith('/onboarding');
   await s.T('Start Now').click(); await s.p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await s.wait(1000);
@@ -97,13 +114,13 @@ module.exports = async (h) => {
   const B = 'tes-onb-2@example.com';
   s = await mulai(B, 'Tes Lewati');
   await s.L('Height').fill('999'); // isian langkah yang dilewati tidak boleh ikut tersimpan
-  for (let i = 0; i < 3; i++) { await s.T('Skip').click(); await s.wait(800); }
+  for (let i = 0; i < 5; i++) { await s.T('Skip').click(); await s.wait(800); }
   const b10 = await s.body(), dB = profil(B);
   await s.shot('DUPL-12_10');
   await s.T('Next').click(); await s.T('Start Now').click();
   await s.p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await s.wait(1000);
   h.ok('DUPL-12_10', 'semua langkah dilewati -> target bawaan 2.000, profil tetap kosong, masuk Home',
-    b10.includes('2.000') && b10.includes('standard target') && dB.tinggi_cm === null && !s.hit['PUT /api/profile'],
+    b10.includes('2.000') && b10.includes('standard target') && dB.tinggi_cm === null && !s.hit['PUT /api/profile'] && !s.hit['PUT /api/preferences'],
     JSON.stringify(dB));
   await s.b.close();
 
@@ -122,7 +139,13 @@ module.exports = async (h) => {
   const kartu = await s.L('Build Muscle').boundingBox(), tombol = await s.T('Next').boundingBox();
   h.ok('DUPL-12_12', 'layar 360x640: kartu terakhir tidak tertutup tombol Next', kartu.y + kartu.height <= tombol.y,
     `kartu sampai ${Math.round(kartu.y + kartu.height)}, tombol mulai ${Math.round(tombol.y)}`);
-  await s.T('Skip').click(); await s.wait(500); await s.T('Skip').click(); await s.wait(800);
+  await s.T('Skip').click(); await s.T('Skip').click(); await s.T('What do you like to eat?').waitFor(); await s.wait(400);
+  await s.shot('DUPL-12_12c');
+  await s.T('Skip').click(); await s.T('Anything we should avoid?').waitFor(); await s.wait(400); await s.shot('DUPL-12_12d');
+  // Hanya alergi yang diisi: data lain tidak ikut terkirim
+  await s.L('Allergens').fill('Susu'); await s.T('Next').click(); await s.p.getByText('goal you are going to crush').waitFor();
+  const f3 = makanan('tes-onb-3@example.com');
+  h.ok('DUPL-12_15', 'hanya alergi yang diisi -> tersimpan, profil tidak diubah', f3.alergi === 'Susu' && !f3.jenis_diet && !s.hit['PUT /api/profile'], JSON.stringify(f3));
   await s.T('Next').click(); await s.T('Start Now').waitFor(); await s.shot('DUPL-12_12b');
   await s.b.close();
 };

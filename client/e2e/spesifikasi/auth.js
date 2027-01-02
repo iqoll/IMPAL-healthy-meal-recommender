@@ -54,7 +54,7 @@ module.exports = async (h) => {
   // Akun baru melewati onboarding dulu (isinya diuji di spesifikasi onboarding)
   await L('Verification code').fill(otp.kode);
   await T('Tell me about yourself!').waitFor({ timeout: 90000 }); await wait(500);
-  for (let i = 0; i < 3; i++) { await T('Skip').click(); await wait(800); }
+  for (let i = 0; i < 5; i++) { await T('Skip').click(); await wait(800); }
   await T('Next').click(); await T('Start Now').click();
   await p.getByText('Log Ingredients').waitFor({ timeout: 90000 }); await wait(1500);
   // Kode OTP benar -> browser ini jadi perangkat tepercaya (login berikutnya tanpa kode login)

@@ -1,6 +1,16 @@
 /// <reference types="jest" />
 // Pengujian (unit test) untuk models/Onboarding.ts
-import { ageFrom, EMPTY_FORM, formatBirthday, parseBirthday, toProfileChanges, validateBody } from '../Onboarding';
+import {
+  ageFrom,
+  EMPTY_FORM,
+  formatBirthday,
+  hasAnswers,
+  parseBirthday,
+  toFoodChanges,
+  toProfileChanges,
+  validateBody,
+  validateFoodTexts,
+} from '../Onboarding';
 
 const HARI_INI = new Date(2027, 0, 1); // 1 Jan 2027
 const valid = { birthday: '28/05/1996', heightCm: '178', weightKg: '60' };
@@ -54,11 +64,34 @@ describe('validateBody', () => {
 
 describe('toProfileChanges', () => {
   it('semua terisi: usia dihitung dari tanggal lahir', () => {
-    expect(toProfileChanges({ ...valid, weightKg: '60,5', goal: 'Lose Weight', gender: 'male' }, HARI_INI))
+    expect(toProfileChanges({ ...EMPTY_FORM, ...valid, weightKg: '60,5', goal: 'Lose Weight', gender: 'male' }, HARI_INI))
       .toEqual({ age: 30, heightCm: 178, weightKg: 60.5, dietGoal: 'Lose Weight', gender: 'male' });
   });
   it('langkah yang dilewati tidak ikut dikirim', () => {
     expect(toProfileChanges(EMPTY_FORM, HARI_INI)).toEqual({});
     expect(toProfileChanges({ ...EMPTY_FORM, goal: 'Build Muscle' }, HARI_INI)).toEqual({ dietGoal: 'Build Muscle' });
+  });
+});
+
+describe('preferensi makanan', () => {
+  it('pilihan dan teks yang dipisah koma menjadi daftar; duplikat dibuang', () => {
+    const food = EMPTY_FORM.food.toggle('diets', 'Vegan').toggle('cuisines', 'Thai');
+    expect(toFoodChanges({ ...EMPTY_FORM, food, allergens: 'Udang, kacang tanah,, udang ', dislikedIngredients: 'Pare' }))
+      .toEqual({ diets: ['Vegan'], cuisines: ['Thai'], allergens: ['Udang', 'kacang tanah'], dislikedIngredients: ['Pare'] });
+  });
+  it('yang kosong tidak ikut dikirim', () => {
+    expect(toFoodChanges({ ...EMPTY_FORM, allergens: ' , ' })).toEqual({});
+    expect(toFoodChanges({ ...EMPTY_FORM, allergens: 'Susu' })).toEqual({ allergens: ['Susu'] });
+  });
+  it('hasAnswers: benar jika ada satu saja jawaban', () => {
+    expect(hasAnswers(EMPTY_FORM)).toBe(false);
+    expect(hasAnswers({ ...EMPTY_FORM, allergens: 'Susu' })).toBe(true);
+    expect(hasAnswers({ ...EMPTY_FORM, gender: 'female' })).toBe(true);
+  });
+  it('lebih dari 20 bahan atau bahan lebih dari 50 karakter ditolak', () => {
+    const banyak = Array.from({ length: 21 }, (_, i) => `bahan${i}`).join(',');
+    expect(validateFoodTexts({ allergens: banyak, dislikedIngredients: 'Pare' })).toEqual({ allergens: expect.any(String) });
+    expect(validateFoodTexts({ allergens: '', dislikedIngredients: 'x'.repeat(51) })).toEqual({ dislikedIngredients: expect.any(String) });
+    expect(validateFoodTexts(EMPTY_FORM)).toEqual({});
   });
 });
